@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>PLANO · Дашборд</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0E0E10; --card: #17171B; --card2: #1E1E23; --line: #2A2A31;
+    --gold: #D8B98A; --gold2: #B8935E; --beige: #EDE3D3; --muted: #8C8C94;
+    --red: #E8735A; --green: #6CC59A; --yellow: #E9C46A; --blue: #6FA8DC;
+    --r: 18px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--beige);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Inter, sans-serif; }
+  body { padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  header { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 14px; }
+  .brand { font-weight: 800; letter-spacing: .18em; font-size: 13px; color: var(--gold); }
+  .hi { font-size: 22px; font-weight: 750; margin: 2px 0 0; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .months { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; margin: 0 -14px 4px; padding-left: 14px; scrollbar-width: none; }
+  .months::-webkit-scrollbar { display: none; }
+  .chip { flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--muted);
+    border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  .chip.on { background: var(--gold); color: #17130C; border-color: var(--gold); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 12px; font-size: 15px; font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; }
+  .card h3 small { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .hero { background: linear-gradient(145deg, #211C15 0%, #17171B 60%); border-color: #3A3223; }
+  .hero .lbl { color: var(--gold); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .hero .big { font-size: 36px; font-weight: 800; margin: 4px 0 2px; }
+  .delta { font-size: 13px; font-weight: 600; }
+  .up { color: var(--red); } .down { color: var(--green); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .kpi { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; }
+  .kpi .l { color: var(--muted); font-size: 12px; }
+  .kpi .v { font-size: 18px; font-weight: 750; margin-top: 2px; }
+  .kpi .v.g { color: var(--green); } .kpi .v.r { color: var(--red); }
+  .donut-wrap { display: flex; gap: 14px; align-items: center; }
+  .donut-wrap svg { flex: 0 0 132px; }
+  .legend { flex: 1; min-width: 0; }
+  .lg { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; border-radius: 8px; }
+  .lg i { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 9px; }
+  .lg span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lg b { font-weight: 650; }
+  .lg.dim { opacity: .35; }
+  .bar { margin: 10px 0 2px; }
+  .bar .t { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px; gap: 8px; }
+  .bar .t span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .t span:last-child { color: var(--muted); white-space: nowrap; }
+  .track { height: 8px; background: var(--card2); border-radius: 99px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 99px; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .ops .op { display: flex; align-items: center; gap: 11px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .ops .op:first-of-type { border-top: 0; }
+  .ico { width: 34px; height: 34px; border-radius: 10px; background: var(--card2); display: grid; place-items: center; font-size: 17px; flex: 0 0 34px; }
+  .op .mid { flex: 1; min-width: 0; }
+  .op .c { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .op .m { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .op .a { font-weight: 700; white-space: nowrap; }
+  .op .a.i { color: var(--green); }
+  .cta { background: linear-gradient(150deg, #2A2317, #17171B 70%); border-color: #4A3D27; text-align: left; }
+  .cta p { margin: 4px 0 12px; color: #CFC5B5; font-size: 14px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 750;
+    background: var(--gold); color: #17130C; }
+  .btn.ghost { background: var(--card2); color: var(--beige); border: 1px solid var(--line); }
+  .hint { color: var(--muted); font-size: 13px; }
+  .center { text-align: center; padding: 40px 12px; }
+  .center .emoji { font-size: 44px; }
+  .center h2 { margin: 10px 0 6px; font-size: 20px; }
+  .sk { background: linear-gradient(90deg, #1A1A1F 0%, #24242A 50%, #1A1A1F 100%); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: var(--r); }
+  @keyframes sk { to { background-position: -200% 0; } }
+  .tabs { display: flex; gap: 6px; background: var(--card2); padding: 4px; border-radius: 12px; margin-bottom: 10px; }
+  .tabs button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 7px; border-radius: 9px; font-weight: 650; font-size: 13px; }
+  .tabs button.on { background: var(--card); color: var(--beige); }
+  svg text { font-family: inherit; }
+  .foot { text-align: center; color: #55555C; font-size: 11px; margin-top: 18px; letter-spacing: .12em; }
+  .fab { position: fixed; right: 18px; bottom: calc(22px + env(safe-area-inset-bottom)); width: 60px; height: 60px; border-radius: 30px; border: 0;
+    background: var(--gold); color: #17130C; font-size: 32px; font-weight: 500; line-height: 60px; box-shadow: 0 10px 30px rgba(216,185,138,.35); z-index: 5; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 650; color: var(--beige); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .home { display: flex; gap: 12px; align-items: center; }
+  .home .ic { width: 46px; height: 46px; border-radius: 13px; background: #0E0E10; border: 1px solid #3A3223; display: grid; place-items: center; font-size: 22px; flex: 0 0 46px; }
+  .home .tx { flex: 1; } .home .tx b { display: block; font-size: 15px; } .home .tx span { color: var(--muted); font-size: 13px; }
+  .home button { border: 0; background: var(--gold); color: #17130C; font-weight: 750; border-radius: 11px; padding: 9px 12px; font-size: 14px; }
+  .op { cursor: pointer; }
+  .ov { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 10; opacity: 0; transition: opacity .2s; }
+  .ov.on { opacity: 1; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; background: #141417; border-top: 1px solid var(--line); border-radius: 22px 22px 0 0;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .28s cubic-bezier(.2,.8,.2,1); max-height: 92vh; overflow-y: auto; }
+  .sheet.on { transform: none; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #333339; margin: 0 auto 12px; }
+  .amt { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 8px 0 4px; }
+  .amt input { background: transparent; border: 0; color: var(--beige); font-size: 46px; font-weight: 800; width: 100%; text-align: center; outline: none; font-variant-numeric: tabular-nums; caret-color: var(--gold); }
+  .amt input::placeholder { color: #3A3A42; }
+  .row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+  .row::-webkit-scrollbar { display: none; }
+  .cc { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--muted); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 650; }
+  .cc.on { background: var(--gold); color: #17130C; border-color: var(--gold); }
+  .cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .cat { border: 1px solid var(--line); background: var(--card); color: var(--beige); border-radius: 12px; padding: 9px 11px; font-size: 14px; font-weight: 600; }
+  .cat.on { background: #2A2317; border-color: var(--gold); color: var(--gold); }
+  .note { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; color: var(--beige); font-size: 15px; outline: none; }
+  .seg { display: flex; background: var(--card2); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--muted); padding: 8px; border-radius: 9px; font-weight: 700; font-size: 14px; }
+  .seg button.on { background: var(--gold); color: #17130C; box-shadow: 0 2px 10px rgba(216,185,138,.25); }
+  .seg button.on.i { background: var(--green); color: #0C1A13; box-shadow: 0 2px 10px rgba(108,197,154,.25); }
+  .seg button.on.e { background: var(--red); color: #1E0D0A; box-shadow: 0 2px 10px rgba(232,120,98,.25); }
+  .toast { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -80px); background: #1F2A22; color: #BFF0D4; border: 1px solid #2F4A39; padding: 10px 16px;
+    border-radius: 12px; font-weight: 650; z-index: 20; transition: transform .3s; font-size: 14px; white-space: nowrap; }
+  .toast.on { transform: translate(-50%, 0); }
+  .toast.err { background: #2E1C19; color: #F3C1B6; border-color: #523029; }
+  .tabbar { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; margin: -14px -14px 10px; padding: 10px 14px; background: rgba(14,14,16,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+  .tabbar button { flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 750; font-size: 14px; padding: 9px 0; border-radius: 12px; }
+  .tabbar button b { font-weight: 400; margin-right: 4px; }
+  .tabbar button.on { color: #17130C; background: var(--gold); border-color: var(--gold); }
+  body.tabs-on { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+  body.tabs-on .fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .actions button { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); color: var(--beige); border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 650; margin-bottom: 8px; }
+  .actions button.red { color: var(--red); }
+  .goal { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; } .goal:first-of-type { border-top: 0; }
+  .goal .t { display: flex; justify-content: space-between; font-weight: 650; font-size: 14px; gap: 8px; }
+  .goal .s { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .link { background: none; border: 0; color: var(--gold); font-weight: 700; font-size: 13px; padding: 0; }
+  .story { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; width: 100%; border: 1px solid #4A3D27; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px; font-weight: 750; font-size: 14px; }
+  .chk { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); cursor: pointer; }
+  .chk:first-of-type { border-top: 0; }
+  .chk .bx { width: 26px; height: 26px; border-radius: 9px; border: 2px solid #3A3A42; display: grid; place-items: center; flex: 0 0 26px; font-size: 15px; color: #17130C; transition: all .15s; }
+  .chk.on .bx { background: var(--green); border-color: var(--green); }
+  .chk .nm { flex: 1; font-size: 15px; } .chk.on .nm { color: var(--muted); text-decoration: line-through; }
+  .chk .rt { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .chk .del { border: 0; background: transparent; color: #5C5C66; font-size: 17px; padding: 6px 2px 6px 8px; margin-right: -2px; line-height: 1; }
+  .chk .del:active { color: var(--red); }
+  .addrow { display: flex; gap: 8px; margin-top: 10px; }
+  .addrow input { flex: 1; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; color: var(--beige); font-size: 15px; outline: none; }
+  .addrow button { border: 0; background: var(--gold); color: #17130C; border-radius: 12px; padding: 0 16px; font-weight: 800; font-size: 18px; }
+  .prog { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 2px 0 6px; }
+  .prog i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .4s; }
+  .splash { min-height: 78vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  .splash .brand { font-size: 22px; letter-spacing: .32em; }
+  .sp-chart { width: 220px; height: 120px; overflow: visible; }
+  .sp-chart rect { fill: var(--gold); opacity: .9; transform-box: fill-box; transform-origin: bottom; animation: grow 1.4s cubic-bezier(.3,.7,.3,1) infinite alternate; }
+  .sp-chart rect:nth-child(2) { animation-delay: .12s; fill: #C9A574; } .sp-chart rect:nth-child(3) { animation-delay: .24s; fill: #8FB8A3; }
+  .sp-chart rect:nth-child(4) { animation-delay: .36s; } .sp-chart rect:nth-child(5) { animation-delay: .48s; fill: #C9A574; } .sp-chart rect:nth-child(6) { animation-delay: .6s; fill: var(--green); }
+  .sp-chart .line { fill: none; stroke: var(--beige); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 260; stroke-dashoffset: 260; animation: draw 1.8s ease-in-out infinite; }
+  .sp-chart .dot { fill: var(--beige); animation: pulse 1.8s ease-in-out infinite; }
+  .sp-txt { color: var(--muted); font-weight: 650; font-size: 15px; min-height: 20px; transition: opacity .25s; }
+  @keyframes grow { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+  @keyframes draw { 0% { stroke-dashoffset: 260; } 60%, 100% { stroke-dashoffset: 0; } }
+  @keyframes pulse { 0%, 55% { opacity: 0; } 70% { opacity: 1; r: 7; } 100% { opacity: 1; r: 5; } }
+  .lbl2 { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin: 14px 0 6px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="splash">
+    <div class="brand">PLANO</div>
+    <svg class="sp-chart" viewBox="0 0 220 120" aria-hidden="true">
+      <g class="bars"><rect x="10" y="70" width="22" height="40" rx="5"/><rect x="42" y="50" width="22" height="60" rx="5"/><rect x="74" y="80" width="22" height="30" rx="5"/>
+        <rect x="106" y="35" width="22" height="75" rx="5"/><rect x="138" y="58" width="22" height="52" rx="5"/><rect x="170" y="20" width="22" height="90" rx="5"/></g>
+      <polyline class="line" points="21,62 53,42 85,72 117,27 149,50 181,12" />
+      <circle class="dot" cx="181" cy="12" r="5"/>
+    </svg>
+    <div class="sp-txt" id="sptxt">Считаю расходы…</div>
+  </div>
+</div>
+<script>
+(function () {
+  const tg = window.Telegram && Telegram.WebApp;
+  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#0E0E10'); tg.setBackgroundColor('#0E0E10'); } catch (e) {} }
+  const qs = new URLSearchParams(location.search);
+  const API = qs.get('api') || 'https://script.google.com/macros/s/AKfycbyxttBgJBgIzEuCnzx_bYrrji8sASrBTSQ8NeyinBbRKB2tgRfPGILgz18fdhIkaJKN/exec';
+  const DEMO = qs.get('demo') === '1';
+  const $app = document.getElementById('app');
+  const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  const MSHORT = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+  const PAL = ['#D8B98A','#6FA8DC','#E8735A','#6CC59A','#B48EAD','#E9C46A','#5FB3B3','#C98B6B','#8C8C94'];
+  const ICON = { 'Продукты':'🛒','Кафе и рестораны':'☕','Доставка еды':'🛵','Такси':'🚕','Транспорт':'🚇','Автомобиль':'🚗',
+    'Аренда и ипотека':'🏠','Коммунальные услуги':'💡','Связь и интернет':'📶','Подписки':'🔁','Здоровье и аптека':'💊','Спорт':'🏋️',
+    'Красота и уход':'💅','Одежда и обувь':'👕','Дом и быт':'🧺','Техника и гаджеты':'🎧','Развлечения':'🎬','Путешествия':'✈️',
+    'Образование':'📚','Дети':'🧸','Животные':'🐾','Подарки близким':'🎁','Налоги и комиссии':'🧾','Зарплата':'💼',
+    'Фриланс и подработка':'💻','Кэшбэк и проценты':'💸','Возвраты':'↩️' };
+  const haptic = () => { try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ₽';
+  const short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + 'м' : n >= 1e3 ? Math.round(n / 1e3) + 'к' : String(Math.round(n));
+  const ym = d => d.slice(0, 7);
+
+  let D = null, cur = null, chart = 'days', hl = null, homeSt = null, MONTHLIST = [], TAB = 'money', PL = null;
+  const CUR = [['RUB', '₽'], ['USD', '$'], ['EUR', '€'], ['GEL', '₾'], ['KZT', '₸']];
+  const SYM = { RUB: '₽', USD: '$', EUR: '€', GEL: '₾', KZT: '₸', BYN: 'Br' };
+  const api = (p) => {
+    const ctl = window.AbortController ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 60000);
+    return fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(Object.assign({ init: tg.initData }, p)).toString(), ctl ? { signal: ctl.signal } : {})
+      .then(r => r.text()).then(t => { try { return JSON.parse(t); } catch (e) { console.log('api raw', t.slice(0, 300)); throw new Error('bad'); } })
+      .finally(() => { clearTimeout(tm); if (p.api !== 'dash' && p.api !== 'ev') try { tg.MainButton.hideProgress(); } catch (e) {} });
+  };
+  function toast(t, err) { let el = document.getElementById('toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
+    el.textContent = t; el.className = 'toast on' + (err ? ' err' : ''); clearTimeout(el._t); el._t = setTimeout(() => el.className = 'toast' + (err ? ' err' : ''), 2200); }
+
+  function fail(emoji, title, text, btn) {
+    $app.innerHTML = '<div class="center"><div class="emoji">' + emoji + '</div><h2>' + title + '</h2><p class="hint">' + text + '</p>' +
+      (btn ? '<button class="btn ghost" id="close" style="margin-top:18px">' + btn + '</button>' : '') + '</div>';
+    const c = document.getElementById('close'); if (c) c.onclick = () => tg ? tg.close() : null;
+  }
+
+  (function spin() { const L = ['Считаю расходы…', 'Рисую графики…', 'Сверяю бюджет…', 'Почти готово…'], el = document.getElementById('sptxt'); let i = 0;
+    const t = setInterval(() => { const e = document.getElementById('sptxt'); if (!e) return clearInterval(t); e.style.opacity = 0; setTimeout(() => { e.textContent = L[++i % L.length]; e.style.opacity = 1; }, 250); }, 1600); })();
+  function load() {
+    if (DEMO && qs.get('splash')) return;
+    if (DEMO) { homeSt = qs.get('home') || null; return render(demo()); }
+    if (!tg || !tg.initData) return fail('🔒', 'Открой из бота', 'Дашборд открывается кнопкой «📊 Дашборд» в чате с PLANO.', null);
+    api({ api: 'dash' })
+      .then(j => {
+        if (!j.ok) return fail('⏳', j.err === 'auth' ? 'Открой заново' : 'Сервер не ответил', j.err === 'auth' ? 'Закрой и снова нажми «📊 Дашборд» в чате.' : 'Попробуй через минуту.', 'Вернуться в чат');
+        render(j); homeCheck();
+      })
+      .catch(() => fail('📡', 'Нет связи', 'Проверь интернет и открой ещё раз.', 'Вернуться в чат'));
+  }
+
+  function render(j) {
+    D = j; tabbar();
+    if (TAB === 'plan') return drawPlan();
+    if (j.empty) {
+      fail('✍️', 'Здесь появятся твои графики', 'Внеси первую трату кнопкой ＋ — или напиши её в чат: «кофе 350», голосом или фото чека.', 'Перейти в чат');
+      addFab(); return;
+    }
+    const months = [...new Set(j.ops.map(o => ym(o.d)))].sort().reverse();
+    if (!cur) cur = ym(j.today || new Date().toISOString().slice(0, 10));
+    if (months.indexOf(cur) < 0) months.unshift(cur);
+    draw(months);
+  }
+
+  function sums(month) {
+    const ops = D.ops.filter(o => ym(o.d) === month);
+    const s = { e: 0, i: 0, s: 0, cat: {}, days: {}, ops: ops };
+    ops.forEach(o => { s[o.t] += o.a; if (o.t === 'e') { s.cat[o.c] = (s.cat[o.c] || 0) + o.a; s.days[o.d] = (s.days[o.d] || 0) + o.a; } });
+    return s;
+  }
+  function prevMonth(m) { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 2, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+
+  function draw(months) {
+    const [y, m] = cur.split('-').map(Number);
+    const S = sums(cur), P = sums(prevMonth(cur));
+    const today = D.today || new Date().toISOString().slice(0, 10);
+    const isCur = cur === ym(today);
+    const dim = new Date(y, m, 0).getDate(), passed = isCur ? +today.slice(8, 10) : dim;
+    const perDay = S.e / Math.max(1, passed), forecast = isCur ? perDay * dim : S.e;
+    const left = S.i - S.e - S.s;
+    const dlt = P.e > 0 ? Math.round((S.e - P.e) / P.e * 100) : null;
+    const rate = S.i > 0 ? Math.round(S.s / S.i * 100) : null;
+
+    MONTHLIST = months;
+    const st = streak(), tdSum = D.ops.filter(o => o.d === today && o.t === 'e').reduce((t, o) => t + o.a, 0);
+    let h = '<header><div><div class="brand">PLANO</div><div class="hi">' + (D.name ? 'Привет, ' + esc(D.name) + ' 👋' : 'Твои финансы') + '</div>' +
+      '<div class="pills">' + (st > 0 ? '<span class="pill">🔥 ' + st + ' ' + pl(st, 'день', 'дня', 'дней') + ' подряд</span>' : '') +
+      '<span class="pill">Сегодня: ' + rub(tdSum) + '</span></div></div></header>';
+    h += '<div class="months">' + months.map(mo => { const [yy, mm] = mo.split('-').map(Number);
+      return '<button class="chip' + (mo === cur ? ' on' : '') + '" data-m="' + mo + '">' + MONTHS[mm - 1][0].toUpperCase() + MONTHS[mm - 1].slice(1) + (yy !== +today.slice(0, 4) ? ' ' + yy : '') + '</button>'; }).join('') + '</div>';
+
+    // hero
+    h += '<div class="card hero"><div class="lbl">Расходы · ' + MONTHS[m - 1] + '</div><div class="big num">' + rub(S.e) + '</div>' +
+      (dlt === null ? '<div class="sub">' + S.ops.filter(o => o.t === 'e').length + ' трат</div>' :
+        '<div class="delta ' + (dlt > 0 ? 'up' : 'down') + '">' + (dlt > 0 ? '▲ +' : '▼ ') + dlt + '% к прошлому месяцу</div>') +
+      '<div class="grid">' +
+        kpi('Доходы', rub(S.i), S.i ? 'g' : '') + kpi('Остаток', rub(left), left < 0 ? 'r' : left > 0 ? 'g' : '') +
+        kpi('В среднем в день', rub(perDay), '') + (isCur && passed >= 7 ? kpi('Прогноз на месяц', rub(forecast), '') : kpi('Отложено', rub(S.s), '')) +
+      '</div>' + (rate !== null && S.s ? '<div class="sub" style="margin-top:10px">Отложено ' + rate + '% дохода' + (rate >= 20 ? ' — отлично, цель от 20% ✓' : '') + '</div>' : '') +
+      (S.e > 0 ? '<button class="story" id="story">📸 Итоги ' + MONTHS[m - 1].replace(/ь$/, 'я').replace(/й$/, 'я').replace(/т$/, 'та') + ' — картинкой для сторис</button>' : '') +
+      '</div>';
+
+    // donut
+    const cats = Object.keys(S.cat).sort((a, b) => S.cat[b] - S.cat[a]);
+    if (cats.length) {
+      const top = cats.slice(0, 6), rest = cats.slice(6).reduce((t, c) => t + S.cat[c], 0);
+      const parts = top.map((c, i) => ({ c: c, v: S.cat[c], col: PAL[i] })); if (rest > 0) parts.push({ c: 'Остальное', v: rest, col: PAL[8] });
+      h += '<div class="card"><h3>Куда ушли деньги <small>' + cats.length + ' категор' + (cats.length === 1 ? 'ия' : cats.length < 5 ? 'ии' : 'ий') + '</small></h3><div class="donut-wrap">' +
+        donut(parts, S.e) + '<div class="legend">' + parts.map((p, i) => '<div class="lg' + (hl !== null && hl !== i ? ' dim' : '') + '" data-i="' + i + '"><i style="background:' + p.col + '"></i><span>' + esc(p.c) + '</span><b class="num">' + Math.round(p.v / S.e * 100) + '%</b></div>').join('') +
+        '</div></div></div>';
+    }
+
+    // budget
+    const plan = D.plan || {}, pk = Object.keys(plan);
+    if (pk.length) {
+      const rows = pk.map(c => ({ c: c, f: S.cat[c] || 0, p: plan[c] })).sort((a, b) => b.f / b.p - a.f / a.p).slice(0, 8);
+      const tp = pk.reduce((t, c) => t + plan[c], 0), tf = pk.reduce((t, c) => t + (S.cat[c] || 0), 0);
+      h += '<div class="card"><h3>Бюджет <button class="link" id="limedit">＋ лимит</button></h3><div class="sub num" style="margin:-6px 0 4px">' + rub(tf) + ' из ' + rub(tp) + '</div>' + rows.map(r => {
+        const pc = r.f / r.p, col = pc > 1 ? 'var(--red)' : pc > .85 ? 'var(--yellow)' : 'var(--green)';
+        return '<div class="bar" data-lim="' + esc(r.c) + '" data-v="' + r.p + '"><div class="t"><span>' + (ICON[r.c] || '•') + ' ' + esc(r.c) + '</span><span class="num">' + rub(r.f) + ' / ' + short(r.p) + (pc > 1 ? ' 🚨' : '') + '</span></div><div class="track"><div class="fill" style="width:' + Math.min(100, pc * 100) + '%;background:' + col + '"></div></div></div>';
+      }).join('') + '</div>';
+    } else {
+      h += '<div class="card"><h3>Бюджет <button class="link" id="limedit">＋ лимит</button></h3><p class="hint" style="margin:0">Поставь лимит на категорию — и тут появятся полоски «потрачено / лимит» с предупреждением о перерасходе.</p></div>';
+    }
+
+    // charts: days / months
+    h += '<div class="card"><div class="tabs"><button data-ch="days" class="' + (chart === 'days' ? 'on' : '') + '">По дням</button><button data-ch="year" class="' + (chart === 'year' ? 'on' : '') + '">По месяцам</button></div>' +
+      (chart === 'days' ? daysChart(S, y, m, dim, isCur ? today : null) : yearChart()) + '</div>';
+
+    // ops
+    const last = D.ops.filter(o => ym(o.d) === cur).slice(-12).reverse();
+    if (last.length) h += '<div class="card ops"><h3>Последние записи <small>нажми — изменить</small></h3>' + last.map(o =>
+      '<div class="op" data-r="' + o.r + '" data-d="' + o.d + '" data-o="' + o.o + '" data-cu="' + o.cu + '" data-c="' + esc(o.c) + '" data-m="' + esc(o.m) + '" data-t="' + o.t + '" data-n="' + esc((o.m || o.c) + ' ' + (o.t === 'i' ? '+' : '−') + rub(o.a)) + '"><div class="ico">' + (o.t === 'i' ? '💰' : o.t === 's' ? '🎯' : (ICON[o.c] || '🧾')) + '</div><div class="mid"><div class="c">' + esc(o.m || o.c) + '</div><div class="m">' + esc(o.c) + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</div></div>' +
+      '<div class="a num' + (o.t === 'i' ? ' i' : '') + '">' + (o.t === 'i' ? '+' : '−') + rub(o.a) + '</div></div>').join('') + '</div>';
+
+    const G = D.goals || [];
+    if (G.length) h += '<div class="card"><h3>🎯 Цели и копилки <small>нажми — пополнить</small></h3>' + G.map(g => {
+      const pc = g.target ? Math.min(1, g.saved / g.target) : 0;
+      return '<div class="goal" data-goal="' + esc(g.n) + '"><div class="t"><span>' + esc(g.n) + '</span><span class="num">' + rub(g.saved) + (g.target ? ' / ' + short(g.target) : '') + '</span></div>' +
+        '<div class="track" style="margin-top:8px"><div class="fill" style="width:' + Math.round(pc * 100) + '%;background:var(--green)"></div></div>' +
+        '<div class="s">' + (g.target ? Math.round(pc * 100) + '%' + (g.until ? ' · до ' + esc(g.until) : '') + (g.month ? ' · откладывай ' + rub(g.month) + '/мес' : '') : 'Сумма цели не задана — нажми, чтобы указать') + '</div></div>'; }).join('') + '</div>';
+    if (homeSt === 'missed') h += '<div class="card home"><div class="ic">📲</div><div class="tx"><b>PLANO на экран телефона</b><span>Открывай дашборд одним касанием, без поиска чата</span></div><button id="home">Добавить</button></div>';
+    // CTA
+    if (!D.owned) h += '<div class="card cta"><h3 style="margin-bottom:4px">📊 Вся история — в Google-таблице</h3><p>Дашборд, аналитика, бюджет, цели и итоги года — 10 вкладок с графиками. Все твои записи останутся, править можно с телефона и компьютера.</p><button class="btn" id="buy">Забрать таблицу — ' + rub(D.price || 690) + '</button></div>';
+    h += '<div class="foot">PLANO STUDIO</div><div style="height:70px"></div>';
+
+    $app.innerHTML = h;
+    addFab(); const fb = document.getElementById('fab'); if (fb) fb.style.display = '';
+    $app.querySelectorAll('.op[data-r]').forEach(el => el.onclick = () => opMenu(el.dataset));
+    $app.querySelectorAll('[data-lim]').forEach(el => el.onclick = () => limSheet(el.dataset.lim, el.dataset.v));
+    const le = document.getElementById('limedit'); if (le) le.onclick = () => limSheet('', '');
+    $app.querySelectorAll('[data-goal]').forEach(el => el.onclick = () => goalSheet(el.dataset.goal));
+    const sb = document.getElementById('story'); if (sb) sb.onclick = () => story(S, y, m);
+    const hb = document.getElementById('home'); if (hb) hb.onclick = () => { haptic(); try { tg.addToHomeScreen(); } catch (e) {} };
+    $app.querySelectorAll('.chip').forEach(b => b.onclick = () => { cur = b.dataset.m; hl = null; haptic(); draw(months); });
+    $app.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { chart = b.dataset.ch; haptic(); draw(months); });
+    $app.querySelectorAll('.lg').forEach(b => b.onclick = () => { const i = +b.dataset.i; hl = hl === i ? null : i; haptic(); draw(months); });
+    const buy = document.getElementById('buy');
+    if (buy) buy.onclick = () => { haptic(); const u = 'https://t.me/' + (D.bot || 'planostudio_bot') + '?start=buy'; if (tg) { tg.openTelegramLink(u); tg.close(); } else location.href = u; };
+  }
+
+  function pl(n, a, b, c) { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? c : k > 1 && k < 5 ? b : k === 1 ? a : c; }
+  function streak() {
+    const days = new Set(D.ops.map(o => o.d)); let n = 0; const t = new Date((D.today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
+    if (!days.has(t.toISOString().slice(0, 10))) t.setDate(t.getDate() - 1);
+    while (days.has(t.toISOString().slice(0, 10))) { n++; t.setDate(t.getDate() - 1); }
+    return n;
+  }
+
+  function addFab() {
+    if (document.getElementById('fab')) return;
+    const b = document.createElement('button'); b.id = 'fab'; b.className = 'fab'; b.textContent = '＋'; b.setAttribute('aria-label', 'Добавить трату');
+    b.onclick = () => { haptic(); openSheet(); }; document.body.appendChild(b);
+  }
+
+  // ===== «＋ Трата» =====
+  let F = null;
+  function freq(type) {
+    const list = (D.cats && D.cats[type]) || [], cnt = {};
+    D.ops.filter(o => o.t === type).forEach(o => cnt[o.c] = (cnt[o.c] || 0) + 1);
+    return list.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0));
+  }
+  function openSheet(pre) {
+    F = Object.assign({ t: 'e', a: '', c: '', m: '', cur: 'RUB', all: false }, pre || {});
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov'; ov.onclick = closeSheet;
+    const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'sheet';
+    document.body.appendChild(ov); document.body.appendChild(sh);
+    drawSheet();
+    requestAnimationFrame(() => { ov.classList.add('on'); sh.classList.add('on'); setTimeout(() => { const i = document.getElementById('amt'); if (i) i.focus(); }, 280); });
+    if (tg) { try { tg.BackButton.show(); tg.BackButton.onClick(closeSheet);
+      tg.MainButton.setParams({ text: F.edit ? 'Сохранить' : 'Записать', color: '#D8B98A', text_color: '#17130C' }); tg.MainButton.onClick(submit); syncMain(); } catch (e) {} }
+  }
+  function closeSheet() {
+    const ov = document.getElementById('ov'), sh = document.getElementById('sheet');
+    if (ov) ov.classList.remove('on'); if (sh) sh.classList.remove('on');
+    setTimeout(() => { ov && ov.remove(); sh && sh.remove(); }, 280);
+    if (tg) { try { tg.BackButton.hide(); tg.BackButton.offClick(closeSheet); tg.MainButton.hide(); tg.MainButton.offClick(submit); } catch (e) {} }
+    F = null;
+  }
+  function valid() { return F && parseFloat(String(F.a).replace(',', '.')) > 0 && String(F.c || '').trim(); }
+  function syncMain() {
+    if (!tg) { const b = document.getElementById('save'); if (b) b.disabled = !valid(); return; }
+    try { if (valid()) { tg.MainButton.enable(); tg.MainButton.show(); tg.MainButton.setParams({ color: '#D8B98A', text_color: '#17130C' }); }
+          else { tg.MainButton.show(); tg.MainButton.disable(); tg.MainButton.setParams({ color: '#2A2A31', text_color: '#8C8C94' }); } } catch (e) {}
+  }
+  function drawSheet() {
+    const sh = document.getElementById('sheet'); if (!sh || !F) return;
+    const cats = freq(F.t), shown = F.all ? cats : cats.slice(0, 8);
+    sh.innerHTML = '<div class="grab"></div>' +
+      (F.edit ? '<div class="lbl2" style="margin-top:0;text-align:center">Исправить запись</div>' : '<div class="seg"><button class="e' + (F.t === 'e' ? ' on' : '') + '" data-t="e">Расход</button><button class="i' + (F.t === 'i' ? ' on' : '') + '" data-t="i">Доход</button>' +
+        (D.cats && D.cats.s && D.cats.s.length ? '<button class="i' + (F.t === 's' ? ' on' : '') + '" data-t="s">Копилка</button>' : '') + '</div>') +
+      '<div class="amt"><input id="amt" inputmode="decimal" placeholder="0" value="' + esc(F.a) + '" autocomplete="off"></div>' +
+      '<div class="row" style="justify-content:center">' + CUR.map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
+      '<div class="lbl2">Категория</div><div class="cats">' + shown.map(c => '<button class="cat' + (F.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') +
+      (cats.length > 8 && !F.all ? '<button class="cat" data-all="1">Все ▾</button>' : '') +
+      (F.edit || F.t === 's' ? '' : '<button class="cat' + (F.nc ? ' on' : '') + '" data-nc="1">＋ Своя категория</button>') + '</div>' +
+      (F.nc ? '<input class="note" id="ncin" style="margin-bottom:8px" placeholder="Название, например «🎮 Игры»" maxlength="40" value="' + esc(F.c) + '" autocomplete="off">' : '') +
+      '<input class="note" id="note" placeholder="Комментарий — необязательно" maxlength="100" value="' + esc(F.m) + '">' +
+      (tg ? '' : '<button class="btn" id="save" style="margin-top:14px">' + (F.edit ? 'Сохранить' : 'Записать') + '</button>');
+    const amt = document.getElementById('amt');
+    amt.oninput = () => { F.a = amt.value.replace(/[^\d.,]/g, ''); if (amt.value !== F.a) amt.value = F.a; syncMain(); };
+    document.getElementById('note').oninput = e => { F.m = e.target.value; };
+    sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { F.t = b.dataset.t; F.c = ''; F.all = false; haptic(); drawSheet(); syncMain(); });
+    sh.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { F.cur = b.dataset.cur; haptic(); drawSheet(); });
+    sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { F.c = b.dataset.c; F.nc = false; haptic(); drawSheet(); syncMain(); });
+    sh.querySelectorAll('[data-nc]').forEach(b => b.onclick = () => { F.nc = !F.nc; F.c = ''; haptic(); drawSheet(); syncMain(); const i = document.getElementById('ncin'); if (i) i.focus(); });
+    const nci = document.getElementById('ncin'); if (nci) nci.oninput = () => { F.c = nci.value.replace(/\s+/g, ' ').replace(/^\s/, ''); syncMain(); };
+    sh.querySelectorAll('[data-all]').forEach(b => b.onclick = () => { F.all = true; drawSheet(); });
+    const sv = document.getElementById('save'); if (sv) { sv.onclick = submit; sv.disabled = !valid(); }
+  }
+  function submit() {
+    if (!valid()) return;
+    const f = F, k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    if (DEMO) { toast('Демо: запись не сохраняется'); return closeSheet(); }
+    try { tg.MainButton.showProgress(); } catch (e) {}
+    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, c: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, c: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '' })).then(j => {
+      try { tg.MainButton.hideProgress(); } catch (e) {}
+      if (!j.ok) {
+        if (j.err === 'limit') { closeSheet(); return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Все записи сохранены. Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } }); }
+        try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+        return toast(j.err === 'amount' ? 'Проверь сумму' : j.err === 'changed' ? 'Таблицу меняли — открой дашборд заново' : 'Не получилось — попробуй ещё раз', true);
+      }
+      try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      closeSheet();
+      toast(f.edit ? '✓ Исправлено' : '✓ ' + f.c + ' ' + (f.t === 'i' ? '+' : '−') + f.a + ' ' + (SYM[f.cur] || f.cur));
+      cur = j.today ? j.today.slice(0, 7) : cur; render(j);
+    }).catch(() => { try { tg.MainButton.hideProgress(); } catch (e) {} toast('Нет связи — попробуй ещё раз', true); });
+  }
+
+  // ===== удаление =====
+  function askDel(ds) {
+    if (DEMO || !tg) return;
+    haptic();
+    tg.showConfirm('Удалить запись «' + ds.n + '»?', okk => {
+      if (!okk) return;
+      api({ api: 'del', r: ds.r, d: ds.d, o: ds.o }).then(j => {
+        if (!j.ok) return toast(j.err === 'changed' ? 'Таблицу меняли — обнови дашборд' : 'Не получилось удалить', true);
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        toast('Удалено'); render(j);
+      }).catch(() => toast('Нет связи', true));
+    });
+  }
+
+  // ===== меню записи: изменить / удалить =====
+  function miniSheet(html, onMain, mainText) {
+    closeAny();
+    const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov2'; ov.onclick = closeAny;
+    const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'sheet2'; sh.innerHTML = '<div class="grab"></div>' + html;
+    document.body.appendChild(ov); document.body.appendChild(sh);
+    requestAnimationFrame(() => { ov.classList.add('on'); sh.classList.add('on'); });
+    if (tg) try { tg.BackButton.show(); tg.BackButton.onClick(closeAny);
+      if (onMain) { tg.MainButton.setParams({ text: mainText || 'Сохранить', color: '#D8B98A', text_color: '#17130C' }); tg.MainButton.show(); tg.MainButton.enable(); tg.MainButton.onClick(onMain); sh._main = onMain; } } catch (e) {}
+    return sh;
+  }
+  function closeAny() {
+    const ov = document.getElementById('ov2'), sh = document.getElementById('sheet2');
+    if (sh && sh._main && tg) try { tg.MainButton.offClick(sh._main); tg.MainButton.hide(); } catch (e) {}
+    if (tg) try { tg.BackButton.hide(); tg.BackButton.offClick(closeAny); } catch (e) {}
+    if (ov) ov.classList.remove('on'); if (sh) sh.classList.remove('on');
+    setTimeout(() => { ov && ov.remove(); sh && sh.remove(); }, 260);
+  }
+  function opMenu(ds) {
+    if (DEMO && !tg) { /* в демо показываем меню тоже */ }
+    haptic();
+    const sh = miniSheet('<div class="lbl2" style="margin-top:0">' + esc(ds.n) + '</div><div class="actions"><button id="oe">✏️ Изменить</button><button id="od" class="red">🗑 Удалить</button></div>');
+    sh.querySelector('#oe').onclick = () => { closeAny(); setTimeout(() => openSheet({ t: ds.t, a: String(+ds.o), c: ds.c, m: ds.m, cur: ds.cu || 'RUB', edit: { r: ds.r, d: ds.d, o: ds.o } }), 270); };
+    sh.querySelector('#od').onclick = () => { closeAny(); askDel(ds); };
+  }
+
+  // ===== лимиты =====
+  function limSheet(cat, val) {
+    haptic();
+    const L = { c: cat, v: val ? String(Math.round(+val)) : '' };
+    const save = () => {
+      if (!L.c) return toast('Выбери категорию', true);
+      if (DEMO) { closeAny(); return toast('Демо: лимит не сохраняется'); }
+      try { tg.MainButton.showProgress(); } catch (e) {}
+      api({ api: 'lim', c: L.c, v: L.v || '0' }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось', true);
+        closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); render(j); }).catch(() => toast('Нет связи', true));
+    };
+    const drawL = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      sh.innerHTML = '<div class="grab"></div><div class="lbl2" style="margin-top:0">Лимит на месяц</div>' +
+        (cat ? '<div style="font-size:18px;font-weight:750">' + (ICON[L.c] || '•') + ' ' + esc(L.c) + '</div>' :
+          '<div class="cats">' + freq('e').map(c => '<button class="cat' + (L.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') + '</div>') +
+        '<div class="amt"><input id="limv" inputmode="numeric" placeholder="0" value="' + esc(L.v) + '"></div><div class="hint" style="text-align:center">₽ в месяц' + (cat ? ' · 0 — убрать лимит' : '') + '</div>' +
+        (tg ? '' : '<button class="btn" id="lsv" style="margin-top:14px">Сохранить</button>');
+      sh.querySelector('#limv').oninput = e => { L.v = e.target.value.replace(/\D/g, ''); e.target.value = L.v; };
+      sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { L.c = b.dataset.c; haptic(); drawL(); });
+      const b = sh.querySelector('#lsv'); if (b) b.onclick = save;
+    };
+    miniSheet('', save, 'Сохранить лимит'); drawL();
+  }
+
+  // ===== цели =====
+  function goalSheet(name) {
+    haptic();
+    const g = (D.goals || []).filter(x => x.n === name)[0]; if (!g) return;
+    const Gs = { mode: g.target ? 'add' : 'target', v: '' };
+    const save = () => {
+      const v = +Gs.v; if (!(v > 0)) return toast('Введи сумму', true);
+      if (DEMO) { closeAny(); return toast('Демо: не сохраняется'); }
+      try { tg.MainButton.showProgress(); } catch (e) {}
+      (Gs.mode === 'add' ? api({ api: 'add', a: String(v), c: g.n, t: 's', cur: 'RUB', k: Date.now().toString(36) }) : api({ api: 'goal', n: g.n, v: String(v) })).then(j => {
+        try { tg.MainButton.hideProgress(); } catch (e) {}
+        if (!j.ok) return toast(j.err === 'limit' ? 'Бесплатные записи закончились' : 'Не получилось', true);
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        closeAny(); toast(Gs.mode === 'add' ? '✓ +' + rub(v) + ' в «' + g.n + '»' : '✓ Цель: ' + rub(v)); render(j);
+      }).catch(() => {
+        // запрос мог дойти, но ответ потерялся — перепроверяем по свежим данным
+        toast('Проверяю, записалось ли…');
+        api({ api: 'dash' }).then(j => { if (!j.ok) throw 0; const g2 = (j.goals || []).filter(x => x.n === g.n)[0];
+          const okk = g2 && (Gs.mode === 'add' ? g2.saved > g.saved : g2.target === v);
+          if (okk) { closeAny(); toast('✓ Готово'); } else toast('Не записалось — попробуй ещё раз', true);
+          render(j); }).catch(() => toast('Нет связи — проверь интернет', true));
+      });
+    };
+    const drawG = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750;margin-bottom:10px">🎯 ' + esc(g.n) + '</div>' +
+        '<div class="seg"><button class="i' + (Gs.mode === 'add' ? ' on' : '') + '" data-gm="add">Пополнить</button><button class="' + (Gs.mode === 'target' ? 'on' : '') + '" data-gm="target">Сумма цели</button></div>' +
+        '<div class="amt"><input id="gv" inputmode="numeric" placeholder="' + (Gs.mode === 'target' && g.target ? Math.round(g.target) : '0') + '" value="' + esc(Gs.v) + '"></div>' +
+        '<div class="hint" style="text-align:center">' + (Gs.mode === 'add' ? 'Сколько кладёшь сейчас, ₽ · накоплено ' + rub(g.saved) + (g.target ? ' из ' + rub(g.target) : '') : 'Сколько нужно собрать всего, ₽') + '</div>' +
+        (tg ? '' : '<button class="btn" id="gsv" style="margin-top:14px">Сохранить</button>');
+      sh.querySelector('#gv').oninput = e => { Gs.v = e.target.value.replace(/\D/g, ''); e.target.value = Gs.v; };
+      sh.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { Gs.mode = b.dataset.gm; Gs.v = ''; haptic(); drawG(); try { tg.MainButton.setParams({ text: Gs.mode === 'add' ? 'Пополнить' : 'Сохранить цель' }); } catch (e) {} });
+      const b = sh.querySelector('#gsv'); if (b) b.onclick = save;
+    };
+    miniSheet('', save, Gs.mode === 'add' ? 'Пополнить' : 'Сохранить цель'); drawG();
+  }
+
+  // ===== «Итоги месяца» картинкой =====
+  function story(S, y, m) {
+    haptic();
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+    const F = (w, s) => w + ' ' + s + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+    const g = x.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, '#1C1813'); g.addColorStop(.45, '#0E0E10'); g.addColorStop(1, '#0E0E10'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+    x.fillStyle = '#D8B98A'; x.font = F(800, 46); x.letterSpacing = '12px'; x.fillText('PLANO', 90, 150); x.letterSpacing = '0px';
+    x.fillStyle = '#EDE3D3'; x.font = F(800, 88); x.fillText('Мой ' + MONTHS[m - 1], 90, 290);
+    x.fillStyle = '#8C8C94'; x.font = F(500, 40); x.fillText('потрачено за месяц', 90, 400);
+    x.fillStyle = '#EDE3D3'; x.font = F(800, 150); x.fillText(rub(S.e), 90, 560);
+    const cats = Object.keys(S.cat).sort((a, b) => S.cat[b] - S.cat[a]), top = cats.slice(0, 4), rest = cats.slice(4).reduce((t, k) => t + S.cat[k], 0);
+    const parts = top.map((k, i) => ({ k: k, v: S.cat[k], col: PAL[i] })); if (rest > 0) parts.push({ k: 'Остальное', v: rest, col: PAL[8] });
+    let a0 = -Math.PI / 2; const cx = 540, cy = 930, R = 230;
+    parts.forEach(p => { const a1 = a0 + p.v / S.e * Math.PI * 2; x.beginPath(); x.strokeStyle = p.col; x.lineWidth = 90; x.arc(cx, cy, R, a0 + .015, a1 - .015); x.stroke(); a0 = a1; });
+    x.textAlign = 'center'; x.fillStyle = '#8C8C94'; x.font = F(600, 38); x.fillText(cats.length + ' ' + pl(cats.length, 'категория', 'категории', 'категорий'), cx, cy + 14); x.textAlign = 'left';
+    let yy = 1300;
+    parts.forEach(p => { x.fillStyle = p.col; x.beginPath(); x.arc(110, yy - 14, 16, 0, 7); x.fill();
+      x.fillStyle = '#EDE3D3'; x.font = F(650, 44); x.fillText(p.k.length > 22 ? p.k.slice(0, 21) + '…' : p.k, 150, yy);
+      x.textAlign = 'right'; x.fillStyle = '#D8B98A'; x.font = F(800, 44); x.fillText(Math.round(p.v / S.e * 100) + '%', 990, yy); x.textAlign = 'left'; yy += 84; });
+    const extra = S.s > 0 ? 'Отложено ' + rub(S.s) : S.i > 0 ? 'Остаток ' + rub(S.i - S.e) : '';
+    if (extra) { x.fillStyle = '#6CC59A'; x.font = F(750, 46); x.fillText(extra, 90, 1760); }
+    x.fillStyle = '#55555C'; x.font = F(600, 34); x.fillText('Считаю деньги голосом в @' + (D.bot || 'planostudio_bot'), 90, 1850);
+    const img = c.toDataURL('image/jpeg', .9);
+    if (DEMO || !tg) { const w = window.open(); if (w) w.document.write('<img src="' + img + '" style="width:100%">'); return; }
+    toast('Рисую картинку…');
+    fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + 'api=story', { method: 'POST', body: JSON.stringify({ init: tg.initData, img: img }) })
+      .then(r => r.json()).then(j => { if (!j.ok) return toast('Не получилось отправить', true);
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        tg.showPopup({ title: '📸 Картинка в чате', message: 'Я прислал итоги месяца в чат. Сохрани их и выложи в сторис.', buttons: [{ id: 'go', type: 'default', text: 'Открыть чат' }, { type: 'close' }] }, id => { if (id === 'go') tg.close(); });
+      }).catch(() => toast('Нет связи', true));
+  }
+
+  // ===== нижнее меню и вкладка «План» =====
+  function tabbar() {
+    if (document.getElementById('tabbar')) { document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB)); return; }
+    const t = document.createElement('div'); t.className = 'tabbar'; t.id = 'tabbar';
+    t.innerHTML = '<button data-tab="money" class="on"><b>💰</b>Деньги</button><button data-tab="plan"><b>✅</b>План</button>';
+    $app.parentNode.insertBefore(t, $app); document.body.classList.add('tabs-on');
+    t.querySelectorAll('button').forEach(b => b.onclick = () => { if (TAB === b.dataset.tab) return; TAB = b.dataset.tab; haptic(); window.scrollTo(0, 0); render(D); });
+  }
+  function drawPlan() {
+    const f = document.getElementById('fab'); if (f) f.style.display = 'none';
+    if (!PL) {
+      $app.innerHTML = '<div class="sk" style="height:22px;width:40%;margin:8px 0 16px"></div><div class="sk" style="height:220px;margin-bottom:12px"></div><div class="sk" style="height:220px"></div>';
+      if (DEMO) { PL = { ok: true, tstreak: 2, tasks: [{ id: 'a', t: 'Сдать отчёт', top: true, done: true }, { id: 'b', t: 'Позвонить маме', top: true, done: false }, { id: 'c', t: 'Купить корм коту', top: false, done: false }],
+        habits: [{ i: 0, n: 'Вода 2 литра', done: true, streak: 4, count: 12, goal: 30 }, { i: 1, n: 'Зарядка', done: false, streak: 0, count: 7, goal: 30 }], sugg: ['Чтение 20 минут', 'Без сахара', '10 000 шагов'] }; return drawPlan(); }
+      api({ api: 'plan' }).then(j => { if (!j.ok) return toast('Не получилось загрузить', true); PL = j; if (TAB === 'plan') drawPlan(); }).catch(() => toast('Нет связи', true));
+      return;
+    }
+    const T = PL.tasks || [], H = PL.habits || [], done = T.filter(k => k.done).length;
+    let h = '<header><div><div class="brand">PLANO</div><div class="hi">План на сегодня</div><div class="pills">' + (PL.tstreak > 1 ? '<span class="pill">🔥 ' + PL.tstreak + ' ' + pl(PL.tstreak, 'день', 'дня', 'дней') + ' с делами</span>' : '') +
+      '<span class="pill">' + new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }) + '</span></div></div></header>';
+    h += '<div class="card"><h3>📋 Дела <small class="num">' + done + ' из ' + T.length + '</small></h3>' + (T.length ? '<div class="prog"><i style="width:' + (T.length ? done / T.length * 100 : 0) + '%"></i></div>' : '') +
+      (T.length ? T.map(k => '<div class="chk' + (k.done ? ' on' : '') + '" data-tk="' + esc(k.id) + '"><div class="bx">' + (k.done ? '✓' : '') + '</div><div class="nm">' + (k.top ? '⭐ ' : '') + esc(k.t) + '</div>' + (k.mv >= 2 && !k.done ? '<div class="rt">🔁' + k.mv + '</div>' : '') + '<button class="del" data-tdel="' + esc(k.id) + '" aria-label="Удалить">🗑</button></div>').join('')
+        : '<p class="hint" style="margin:4px 0">Пока пусто. Запиши 3 главных дела — незакрытое само перенесётся на завтра.</p>') +
+      '<div class="addrow"><input id="tin" placeholder="Новое дело…" maxlength="120"><button id="tadd">＋</button></div></div>';
+    h += '<div class="card"><h3>✅ Привычки <small>' + (H.length ? H.filter(x => x.done).length + ' из ' + H.length + ' сегодня' : '') + '</small></h3>' +
+      (H.length ? H.map(x => '<div class="chk' + (x.done ? ' on' : '') + '" data-hb="' + x.i + '"><div class="bx">' + (x.done ? '✓' : '') + '</div><div class="nm">' + esc(x.n) + '</div><div class="rt">' + (x.streak > 1 ? '🔥' + x.streak + ' · ' : '') + x.count + (x.goal ? '/' + x.goal : '') + '</div><button class="del" data-hdel="' + x.i + '" aria-label="Удалить">🗑</button></div>').join('')
+        : '<p class="hint" style="margin:4px 0 10px">Выбери привычку — отмечать будешь одним касанием:</p><div class="cats">' + (PL.sugg || []).map(n => '<button class="cat" data-hs="' + esc(n) + '">＋ ' + esc(n) + '</button>').join('') + '</div>') +
+      '<div class="addrow"><input id="hin" placeholder="Своя привычка…" maxlength="40"><button id="hadd">＋</button></div></div>';
+    h += '<div class="foot">PLANO STUDIO</div>';
+    $app.innerHTML = h;
+    const act = (p, optimistic) => { if (optimistic) optimistic(); drawPlan(); if (DEMO) return;
+      api(p).then(j => { if (!j.ok) { toast(j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'nohab' ? 'Сначала добавь привычку' : j.err === 'changed' ? 'Список изменился — обновил' : 'Не получилось', true); PL = null; return drawPlan(); }
+        PL = j; if (TAB === 'plan') drawPlan(); }).catch(() => toast('Нет связи', true)); };
+    $app.querySelectorAll('[data-tk]').forEach(el => el.onclick = () => { const k = T.filter(z => z.id === el.dataset.tk)[0]; try { tg.HapticFeedback.impactOccurred(k.done ? 'light' : 'medium'); } catch (e) {}
+      act({ api: 'ttog', id: k.id }, () => { k.done = !k.done; }); });
+    $app.querySelectorAll('[data-hb]').forEach(el => el.onclick = () => { const x = H.filter(z => z.i === +el.dataset.hb)[0]; try { tg.HapticFeedback.impactOccurred(x.done ? 'light' : 'medium'); } catch (e) {}
+      act({ api: 'htog', i: x.i }, () => { x.done = !x.done; x.count += x.done ? 1 : -1; }); });
+    const ask = (q, fn) => { haptic(); if (tg && tg.showConfirm) try { return tg.showConfirm(q, ok => ok && fn()); } catch (e) {} if (confirm(q)) fn(); };
+    $app.querySelectorAll('[data-tdel]').forEach(el => el.onclick = ev => { ev.stopPropagation(); const k = T.filter(z => z.id === el.dataset.tdel)[0];
+      ask('Удалить дело «' + k.t + '»?', () => act({ api: 'tdel', id: k.id }, () => { PL.tasks = T.filter(z => z !== k); })); });
+    $app.querySelectorAll('[data-hdel]').forEach(el => el.onclick = ev => { ev.stopPropagation(); const x = H.filter(z => z.i === +el.dataset.hdel)[0];
+      ask('Удалить привычку «' + x.n + '»? Отметки за месяц тоже сотрутся.', () => act({ api: 'hdel', i: x.i, n: x.n }, () => { PL.habits = H.filter(z => z !== x); })); });
+    $app.querySelectorAll('[data-hs]').forEach(el => el.onclick = () => { haptic(); act({ api: 'hadd', n: el.dataset.hs }, () => { H.push({ i: 99, n: el.dataset.hs, done: false, streak: 0, count: 0, goal: 30 }); PL.habits = H; }); });
+    const ta = () => { const v = document.getElementById('tin').value.trim(); if (!v) return; act({ api: 'tadd', t: v }, () => { T.push({ id: 'tmp' + Date.now(), t: v, top: T.filter(k => k.top && !k.done).length < 3, done: false }); }); };
+    const ha = () => { const v = document.getElementById('hin').value.trim(); if (!v) return; act({ api: 'hadd', n: v }, () => { H.push({ i: 99, n: v, done: false, streak: 0, count: 0, goal: 30 }); PL.habits = H; }); };
+    document.getElementById('tadd').onclick = ta; document.getElementById('tin').onkeydown = e => { if (e.key === 'Enter') ta(); };
+    document.getElementById('hadd').onclick = ha; document.getElementById('hin').onkeydown = e => { if (e.key === 'Enter') ha(); };
+  }
+
+  // ===== иконка на экран «Домой» =====
+  function homeCheck() {
+    if (!tg || DEMO) return;
+    try {
+      tg.checkHomeScreenStatus(st => {
+        homeSt = st;
+        if (st === 'added' && D && !D.home) { D.home = true; api({ api: 'ev', e: 'home' }).catch(() => {}); }
+        if (st === 'missed' && D && !D.empty) draw(MONTHLIST);
+      });
+      tg.onEvent('homeScreenAdded', () => { homeSt = 'added'; api({ api: 'ev', e: 'home' }).catch(() => {}); toast('✓ PLANO на экране телефона'); if (D && !D.empty) draw(MONTHLIST); });
+    } catch (e) {}
+  }
+
+  function kpi(l, v, cls) { return '<div class="kpi"><div class="l">' + l + '</div><div class="v num ' + cls + '">' + v + '</div></div>'; }
+
+  function donut(parts, total) {
+    const R = 54, C = 2 * Math.PI * R; let off = 0;
+    const segs = parts.map((p, i) => { const len = p.v / total * C; const s = '<circle r="' + R + '" cx="66" cy="66" fill="none" stroke="' + p.col + '" stroke-width="' + (hl === i ? 20 : 16) +
+      '" stroke-dasharray="' + Math.max(0, len - 2) + ' ' + (C - Math.max(0, len - 2)) + '" stroke-dashoffset="' + (-off) + '" opacity="' + (hl === null || hl === i ? 1 : .25) + '" transform="rotate(-90 66 66)"/>'; off += len; return s; }).join('');
+    const center = hl !== null ? [parts[hl].c.length > 12 ? parts[hl].c.slice(0, 11) + '…' : parts[hl].c, rub(parts[hl].v)] : ['всего', rub(total)];
+    return '<svg width="132" height="132" viewBox="0 0 132 132">' + segs +
+      '<text x="66" y="61" text-anchor="middle" fill="#8C8C94" font-size="11">' + esc(center[0]) + '</text>' +
+      '<text x="66" y="80" text-anchor="middle" fill="#EDE3D3" font-size="15" font-weight="800">' + center[1] + '</text></svg>';
+  }
+
+  function daysChart(S, y, m, dim, today) {
+    const W = 340, H = 150, pad = 26, bw = (W - pad) / dim;
+    const vals = []; for (let d = 1; d <= dim; d++) vals.push(S.days[y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0')] || 0);
+    const max = Math.max(1, ...vals), td = today ? +today.slice(8, 10) : 0;
+    let g = '';
+    [0.5, 1].forEach(f => { const yy = H - 18 - (H - 30) * f; g += '<line x1="' + pad + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '" stroke="#2A2A31" stroke-dasharray="3 4"/><text x="0" y="' + (yy + 4) + '" fill="#55555C" font-size="9">' + short(max * f) + '</text>'; });
+    vals.forEach((v, i) => { const h = v / max * (H - 30); const x = pad + i * bw + 1.5;
+      g += '<rect x="' + x + '" y="' + (H - 18 - h) + '" width="' + Math.max(2, bw - 3) + '" height="' + Math.max(v ? 2 : 0, h) + '" rx="2.5" fill="' + (i + 1 === td ? '#D8B98A' : v ? '#6FA8DC' : '#24242A') + '"/>';
+      if ((i + 1) % 5 === 1 || i + 1 === dim) g += '<text x="' + (x + bw / 2) + '" y="' + (H - 4) + '" text-anchor="middle" fill="#55555C" font-size="9">' + (i + 1) + '</text>'; });
+    const best = vals.indexOf(Math.max(...vals));
+    return '<svg width="100%" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg>' +
+      (vals[best] ? '<div class="sub" style="margin-top:6px">Самый дорогой день — ' + (best + 1) + ' ' + MSHORT[m - 1] + ': <b class="num" style="color:var(--beige)">' + rub(vals[best]) + '</b></div>' : '');
+  }
+
+  function yearChart() {
+    const t = new Date(D.today || Date.now()), list = [];
+    for (let k = 11; k >= 0; k--) { const d = new Date(t.getFullYear(), t.getMonth() - k, 1); list.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')); }
+    const data = list.map(mo => { const s = sums(mo); return { mo: mo, e: s.e, i: s.i }; });
+    const max = Math.max(1, ...data.map(d => Math.max(d.e, d.i)));
+    const W = 340, H = 160, pad = 26, gw = (W - pad) / 12;
+    let g = '';
+    [0.5, 1].forEach(f => { const yy = H - 18 - (H - 30) * f; g += '<line x1="' + pad + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '" stroke="#2A2A31" stroke-dasharray="3 4"/><text x="0" y="' + (yy + 4) + '" fill="#55555C" font-size="9">' + short(max * f) + '</text>'; });
+    data.forEach((d, i) => { const x = pad + i * gw, bw = gw / 2 - 2;
+      const he = d.e / max * (H - 30), hi = d.i / max * (H - 30);
+      g += '<rect x="' + (x + 1) + '" y="' + (H - 18 - hi) + '" width="' + bw + '" height="' + hi + '" rx="2" fill="#6CC59A"' + (d.mo === cur ? '' : ' opacity=".55"') + '/>';
+      g += '<rect x="' + (x + 1 + bw + 1) + '" y="' + (H - 18 - he) + '" width="' + bw + '" height="' + he + '" rx="2" fill="#E8735A"' + (d.mo === cur ? '' : ' opacity=".55"') + '/>';
+      g += '<text x="' + (x + gw / 2) + '" y="' + (H - 4) + '" text-anchor="middle" fill="' + (d.mo === cur ? '#D8B98A' : '#55555C') + '" font-size="9">' + MSHORT[+d.mo.slice(5) - 1] + '</text>'; });
+    return '<svg width="100%" viewBox="0 0 ' + W + ' ' + H + '">' + g + '</svg><div class="sub" style="margin-top:6px"><span style="color:#6CC59A">●</span> доходы &nbsp; <span style="color:#E8735A">●</span> расходы</div>';
+  }
+
+  // демо для проверки вёрстки: ?demo=1
+  function demo() {
+    const t = new Date(), ops = [], pick = a => a[Math.floor(Math.random() * a.length)];
+    const E = [['Продукты', 'Пятёрочка', 900, 2600], ['Кафе и рестораны', 'Кофе', 250, 600], ['Такси', 'Такси домой', 300, 900], ['Доставка еды', 'Роллы', 900, 1800], ['Развлечения', 'Кино', 600, 1500], ['Красота и уход', 'Барбершоп', 1500, 2500]];
+    for (let k = 5; k >= 0; k--) {
+      const y = t.getFullYear(), m = t.getMonth() - k, days = k ? new Date(y, m + 1, 0).getDate() : t.getDate();
+      const d0 = new Date(y, m, 1), key = d => d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      ops.push({ d: key(1), t: 'e', c: 'Аренда и ипотека', m: 'Аренда квартиры', a: 45000 }, { d: key(10), t: 'i', c: 'Зарплата', m: 'Аванс', a: 80000 }, { d: key(Math.min(25, days)), t: 'i', c: 'Зарплата', m: 'Зарплата', a: 105000 }, { d: key(Math.min(26, days)), t: 's', c: 'Отпуск', m: 'Копилка', a: 20000 });
+      for (let d = 1; d <= days; d++) { const n = Math.random() < .3 ? 0 : 1 + Math.floor(Math.random() * 3); for (let j = 0; j < n; j++) { const e = pick(E); ops.push({ d: key(d), t: 'e', c: e[0], m: e[1], a: Math.round(e[2] + Math.random() * (e[3] - e[2])) }); } }
+    }
+    ops.sort((a, b) => a.d < b.d ? -1 : 1);
+    ops.forEach((o, i) => { o.r = i + 2; o.o = o.a; o.cu = 'RUB'; });
+    return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
+      cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
+      goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }],
+      plan: { 'Продукты': 22000, 'Кафе и рестораны': 8000, 'Такси': 5000, 'Доставка еды': 6000, 'Развлечения': 5000, 'Аренда и ипотека': 45000 } };
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
