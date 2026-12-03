@@ -139,6 +139,28 @@
   .addrow button { border: 0; background: var(--gold); color: #17130C; border-radius: 12px; padding: 0 16px; font-weight: 800; font-size: 18px; }
   .prog { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 2px 0 6px; }
   .prog i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .4s; }
+  .ways { display: flex; gap: 8px; margin: 12px 0 4px; }
+  .ways button { flex: 1; border: 1px solid #3A3226; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px 6px; font-weight: 750; font-size: 14px; }
+  .got { margin: 4px 0 12px; } .got .r { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; } .got .r:first-child { border-top: 0; }
+  .got .r small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .tour { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .tour .top { display: flex; justify-content: space-between; align-items: center; }
+  .tour .dots { display: flex; gap: 6px; } .tour .dots i { width: 22px; height: 4px; border-radius: 9px; background: #2A2A31; transition: background .3s; } .tour .dots i.on { background: var(--gold); }
+  .tour .skip { background: none; border: 0; color: var(--muted); font-weight: 650; font-size: 14px; padding: 6px; }
+  .tour .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .tour .vis { height: 300px; display: flex; flex-direction: column; justify-content: center; margin-bottom: 26px; }
+  .tour h2 { font-size: 26px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -.01em; }
+  .tour p { color: var(--muted); font-size: 16px; line-height: 1.45; margin: 0; }
+  .tour .go { margin-top: 18px; }
+  .tour .slide { animation: tin .45s ease both; } @keyframes tin { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+  .bub { max-width: 78%; padding: 10px 14px; border-radius: 18px; font-size: 16px; margin: 5px 0; opacity: 0; animation: bin .4s ease forwards; }
+  .bub.me { align-self: flex-end; background: #2F5D8A; color: #fff; border-bottom-right-radius: 6px; }
+  .bub.bot { align-self: flex-start; background: var(--card2); border-bottom-left-radius: 6px; }
+  .bub small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  @keyframes bin { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
+  .tbar { margin: 10px 0; opacity: 0; animation: bin .4s ease forwards; } .tbar .t { display: flex; justify-content: space-between; font-size: 14px; font-weight: 650; margin-bottom: 6px; }
+  .tbar .tr { height: 10px; background: var(--card2); border-radius: 99px; overflow: hidden; } .tbar .tr i { display: block; height: 100%; border-radius: 99px; width: 0; animation: fillw 1s .3s ease forwards; }
+  @keyframes fillw { to { width: var(--w); } }
   .splash { min-height: 78vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
   .splash .brand { font-size: 22px; letter-spacing: .32em; }
   .sp-chart { width: 220px; height: 120px; overflow: visible; }
@@ -211,6 +233,7 @@
     const t = setInterval(() => { const e = document.getElementById('sptxt'); if (!e) return clearInterval(t); e.style.opacity = 0; setTimeout(() => { e.textContent = L[++i % L.length]; e.style.opacity = 1; }, 250); }, 1600); })();
   function load() {
     if (DEMO && qs.get('splash')) return;
+    if (qs.get('tour') === '1' && !load.t) { load.t = 1; return tour(); }
     if (DEMO) { homeSt = qs.get('home') || null; return render(demo()); }
     if (!tg || !tg.initData) return fail('🔒', 'Открой из бота', 'Дашборд открывается кнопкой «📊 Дашборд» в чате с PLANO.', null);
     api({ api: 'dash' })
@@ -381,6 +404,7 @@
     sh.innerHTML = '<div class="grab"></div>' +
       (F.edit ? '<div class="lbl2" style="margin-top:0;text-align:center">Исправить запись</div>' : '<div class="seg"><button class="e' + (F.t === 'e' ? ' on' : '') + '" data-t="e">Расход</button><button class="i' + (F.t === 'i' ? ' on' : '') + '" data-t="i">Доход</button>' +
         (D.cats && D.cats.s && D.cats.s.length ? '<button class="i' + (F.t === 's' ? ' on' : '') + '" data-t="s">Копилка</button>' : '') + '</div>') +
+      (F.edit || F.t === 's' ? '' : '<div class="ways"><button id="wr">🧾 Чек или скрин</button><button id="wv">🎙 Голосом</button></div>') +
       '<div class="amt"><input id="amt" inputmode="decimal" placeholder="0" value="' + esc(F.a) + '" autocomplete="off"></div>' +
       '<div class="row" style="justify-content:center">' + CUR.map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div class="lbl2">Категория</div><div class="cats">' + shown.map(c => '<button class="cat' + (F.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') +
@@ -389,6 +413,8 @@
       (F.nc ? '<input class="note" id="ncin" style="margin-bottom:8px" placeholder="Название, например «🎮 Игры»" maxlength="40" value="' + esc(F.c) + '" autocomplete="off">' : '') +
       '<input class="note" id="note" placeholder="Комментарий — необязательно" maxlength="100" value="' + esc(F.m) + '">' +
       (tg ? '' : '<button class="btn" id="save" style="margin-top:14px">' + (F.edit ? 'Сохранить' : 'Записать') + '</button>');
+    const wr = document.getElementById('wr'), wv = document.getElementById('wv');
+    if (wr) wr.onclick = pickReceipt; if (wv) wv.onclick = voiceHint;
     const amt = document.getElementById('amt');
     amt.oninput = () => { F.a = amt.value.replace(/[^\d.,]/g, ''); if (amt.value !== F.a) amt.value = F.a; syncMain(); };
     document.getElementById('note').oninput = e => { F.m = e.target.value; };
@@ -600,6 +626,103 @@
     const ha = () => { const v = document.getElementById('hin').value.trim(); if (!v) return; act({ api: 'hadd', n: v }, () => { H.push({ i: 99, n: v, done: false, streak: 0, count: 0, goal: 30 }); PL.habits = H; }); };
     document.getElementById('tadd').onclick = ta; document.getElementById('tin').onkeydown = e => { if (e.key === 'Enter') ta(); };
     document.getElementById('hadd').onclick = ha; document.getElementById('hin').onkeydown = e => { if (e.key === 'Enter') ha(); };
+  }
+
+  // ===== тур для новичков =====
+  function tour() {
+    const S = [
+      { h: 'Пиши трату как другу', p: 'Текстом, голосовым или фото чека — прямо в чат. Я сам пойму сумму и категорию.',
+        v: '<div style="display:flex;flex-direction:column">' +
+          '<div class="bub me" style="animation-delay:.1s">такси 450</div>' +
+          '<div class="bub bot" style="animation-delay:.6s">✅ Такси −450 ₽<small>🚕 Транспорт · за месяц 3 200 ₽</small></div>' +
+          '<div class="bub me" style="animation-delay:1.2s">🎙 ▶︎ ▂▅▃▇▂▅▃ 0:04</div>' +
+          '<div class="bub bot" style="animation-delay:1.7s">✅ Кофе −350 ₽ · Продукты −2 400 ₽</div>' +
+          '<div class="bub me" style="animation-delay:2.3s">🧾 фото чека</div></div>' },
+      { h: 'Графики собираются сами', p: 'Куда ушли деньги, сколько осталось, как ты тратишь по дням — без формул и ручного ввода.',
+        v: '<div style="display:flex;align-items:center;gap:18px"><svg viewBox="0 0 120 120" width="150" height="150" style="transform:rotate(-90deg)">' +
+          [[.42, '#D8B98A'], [.22, '#6FA8DC'], [.16, '#E8735A'], [.12, '#6CC59A'], [.08, '#B48EAD']].reduce((a, x) => { a.h += '<circle cx="60" cy="60" r="44" fill="none" stroke="' + x[1] + '" stroke-width="20" stroke-dasharray="' + (x[0] * 276.5 - 3) + ' 276.5" stroke-dashoffset="' + (-a.o * 276.5) + '" style="opacity:0;animation:bin .4s ' + (a.o * 2) + 's forwards"/>'; a.o += x[0]; return a; }, { h: '', o: 0 }).h +
+          '</svg><div style="flex:1">' + [['🛒 Продукты', '42%'], ['🏠 Аренда', '22%'], ['☕ Кафе', '16%'], ['🚕 Такси', '12%']].map((r, i) => '<div class="tbar" style="animation-delay:' + (.3 + i * .2) + 's;margin:6px 0"><div class="t"><span>' + r[0] + '</span><span>' + r[1] + '</span></div></div>').join('') + '</div></div>' },
+      { h: 'Лимиты и цели', p: 'Поставь лимит на категорию — предупрежу о перерасходе. Копи на цели и смотри, сколько осталось.',
+        v: '<div class="tbar" style="animation-delay:.1s"><div class="t"><span>☕ Кафе</span><span style="color:var(--red)">11 200 / 10 000 ₽ 🚨</span></div><div class="tr"><i style="--w:100%;background:var(--red)"></i></div></div>' +
+          '<div class="tbar" style="animation-delay:.3s"><div class="t"><span>🛒 Продукты</span><span>14 800 / 25 000 ₽</span></div><div class="tr"><i style="--w:59%;background:var(--gold)"></i></div></div>' +
+          '<div class="tbar" style="animation-delay:.6s;margin-top:22px"><div class="t"><span>🎯 Отпуск</span><span>72 000 / 150 000 ₽</span></div><div class="tr"><i style="--w:48%;background:var(--green)"></i></div></div>' +
+          '<div class="tbar" style="animation-delay:.8s"><div class="t"><span>🛟 Подушка</span><span>120 000 / 300 000 ₽</span></div><div class="tr"><i style="--w:40%;background:var(--green)"></i></div></div>' },
+      { h: 'Привычки и дела — рядом', p: 'Вкладка «План»: дела на день и привычки с сериями 🔥. Всё в одном приложении.',
+        v: [['Сдать отчёт', 1], ['Вода 2 литра', 1], ['Зарядка', 0], ['Позвонить маме', 0]].map((x, i) => '<div class="chk' + (x[1] ? ' on' : '') + '" style="opacity:0;animation:bin .4s ' + (i * .25) + 's forwards"><div class="bx">' + (x[1] ? '✓' : '') + '</div><div class="nm">' + x[0] + '</div>' + (i === 1 ? '<div class="rt">🔥 5</div>' : '') + '</div>').join('') }
+    ];
+    let i = 0;
+    const el = document.createElement('div'); el.className = 'tour'; document.body.appendChild(el);
+    const done = () => {
+      haptic(); try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      if (DEMO || !tg || !tg.initData) { el.remove(); return load(); }
+      api({ api: 'ev', e: 'tourdone' }).catch(() => {}).then(() => tg.close());
+    };
+    const draw = () => {
+      const x = S[i], last = i === S.length - 1;
+      el.innerHTML = '<div class="top"><div class="dots">' + S.map((_, k) => '<i class="' + (k <= i ? 'on' : '') + '"></i>').join('') + '</div>' +
+        (last ? '' : '<button class="skip" id="tskip">Пропустить</button>') + '</div>' +
+        '<div class="stage"><div class="slide"><div class="vis">' + x.v + '</div><h2>' + x.h + '</h2><p>' + x.p + '</p></div></div>' +
+        '<button class="btn go" id="tgo">' + (last ? '🚀 Внести первую трату' : 'Дальше') + '</button>';
+      el.querySelector('#tgo').onclick = () => { if (last) return done(); haptic(); i++; draw(); };
+      const sk = el.querySelector('#tskip'); if (sk) sk.onclick = () => { i = S.length - 1; draw(); };
+    };
+    let sx = null;
+    el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    el.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+      if (dx < -50 && i < S.length - 1) { i++; haptic(); draw(); } else if (dx > 50 && i > 0) { i--; haptic(); draw(); } });
+    draw();
+    if (!DEMO && tg && tg.initData) api({ api: 'ev', e: 'tour' }).catch(() => {});
+  }
+
+  // ===== чек / скрин банка из приложения =====
+  function pickReceipt() {
+    haptic();
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) sendReceipt(f); };
+    document.body.appendChild(inp); inp.click();
+  }
+  function sendReceipt(file) {
+    if (DEMO) { closeSheet(); return showGot({ got: [{ a: 1840, cu: 'RUB', c: 'Продукты', m: 'Пятёрочка', t: 'e' }], demo: true }); }
+    closeSheet();
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const data = c.toDataURL('image/jpeg', .85);
+        const ld = miniSheet('<div class="center" style="padding:24px 0"><div class="emoji">🔍</div><h2 style="margin:8px 0">Распознаю…</h2><p class="hint">Обычно 5–15 секунд</p></div>');
+        fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + 'api=rcpt', { method: 'POST', body: JSON.stringify({ init: tg.initData, img: data }) })
+          .then(r => r.json()).then(j => {
+            if (!j.ok) {
+              closeAny();
+              if (j.err === 'limit') return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D && D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } });
+              try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+              return toast(j.err === 'nothing' ? 'Не нашёл сумм на фото — попробуй чётче' : j.err === 'dup' ? 'Всё с этой картинки уже есть в таблице' : j.err === 'off' ? 'Распознавание пока выключено' : 'Не получилось — попробуй ещё раз', true);
+            }
+            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+            closeAny(); render(j); setTimeout(() => showGot(j), 280);
+          }).catch(() => { closeAny(); toast('Нет связи — попробуй ещё раз', true); });
+      };
+      img.onerror = () => toast('Не открылась картинка', true);
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  }
+  function showGot(j) {
+    const G = j.got || [];
+    const sh = miniSheet('<div style="font-size:18px;font-weight:750;margin-bottom:8px">✅ Записал ' + G.length + ' ' + pl(G.length, 'операцию', 'операции', 'операций') + '</div><div class="got">' +
+      G.map(g => '<div class="r"><div>' + (ICON[g.c] || (g.t === 'i' ? '💰' : '🧾')) + ' ' + esc(g.m || g.c || 'Без категории') + '<small>' + esc(g.c || 'Без категории') + '</small></div><b class="num" style="color:' + (g.t === 'i' ? 'var(--green)' : 'var(--beige)') + '">' + (g.t === 'i' ? '+' : '−') + rub(g.a) + (g.cu && g.cu !== 'RUB' ? ' ' + (SYM[g.cu] || g.cu) : '') + '</b></div>').join('') + '</div>' +
+      (j.skipped ? '<p class="hint" style="margin:0 0 10px">Ещё ' + j.skipped + ' уже были в таблице — пропустил.</p>' : '') +
+      '<div class="actions"><button id="gok" style="text-align:center;background:var(--gold);color:#17130C;border-color:var(--gold)">Отлично</button><button id="gun" class="red" style="text-align:center">↩️ Отменить</button></div>');
+    sh.querySelector('#gok').onclick = closeAny;
+    sh.querySelector('#gun').onclick = () => { closeAny(); if (j.demo) return toast('Демо'); api({ api: 'undo' }).then(r => { if (!r.ok) return toast('Не получилось отменить', true); toast('Отменил'); render(r); }).catch(() => toast('Нет связи', true)); };
+  }
+  function voiceHint() {
+    haptic();
+    if (DEMO || !tg || !tg.initData) return toast('В чате: зажми 🎙 и скажи «кофе 350, такси 600»');
+    toast('Открываю чат…');
+    api({ api: 'hint' }).catch(() => {}).then(() => tg.close());
   }
 
   // ===== иконка на экран «Домой» =====
