@@ -112,12 +112,13 @@
     border-radius: 12px; font-weight: 650; z-index: 20; transition: transform .3s; font-size: 14px; white-space: nowrap; }
   .toast.on { transform: translate(-50%, 0); }
   .toast.err { background: #2E1C19; color: #F3C1B6; border-color: #523029; }
-  .tabbar { position: sticky; top: 0; z-index: 4; display: flex; gap: 4px; margin: -14px -14px 10px; padding: 10px 14px; background: rgba(14,14,16,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-  .tabbar button { flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-weight: 750; font-size: 14px; padding: 9px 0; border-radius: 12px; }
-  .tabbar button b { font-weight: 400; margin-right: 4px; }
-  .tabbar button.on { color: #17130C; background: var(--gold); border-color: var(--gold); }
-  body.tabs-on { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
-  body.tabs-on .fab { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 8px; background: rgba(14,14,16,.94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); }
+  .tabbar button { flex: 1; border: 0; background: transparent; color: var(--muted); font-weight: 750; font-size: 12px; padding: 6px 0; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .tabbar button b { font-size: 21px; line-height: 1; font-weight: 400; }
+  .tabbar button.on { color: var(--gold); background: rgba(216,185,138,.10); }
+  body.tabs-on { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  body.tabs-on .fab { bottom: calc(84px + env(safe-area-inset-bottom)); }
   .actions button { display: block; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); color: var(--beige); border-radius: 14px; padding: 14px; font-size: 16px; font-weight: 650; margin-bottom: 8px; }
   .actions button.red { color: var(--red); }
   .goal { padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; } .goal:first-of-type { border-top: 0; }
@@ -557,7 +558,7 @@
     if (document.getElementById('tabbar')) { document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB)); return; }
     const t = document.createElement('div'); t.className = 'tabbar'; t.id = 'tabbar';
     t.innerHTML = '<button data-tab="money" class="on"><b>💰</b>Деньги</button><button data-tab="plan"><b>✅</b>План</button>';
-    $app.parentNode.insertBefore(t, $app); document.body.classList.add('tabs-on');
+    document.body.appendChild(t); document.body.classList.add('tabs-on');
     t.querySelectorAll('button').forEach(b => b.onclick = () => { if (TAB === b.dataset.tab) return; TAB = b.dataset.tab; haptic(); window.scrollTo(0, 0); render(D); });
   }
   function drawPlan() {
