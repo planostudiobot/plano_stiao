@@ -329,7 +329,7 @@
       '<div class="a num' + (o.t === 'i' ? ' i' : '') + '">' + (o.t === 'i' ? '+' : '−') + rub(o.a) + '</div></div>').join('') + '</div>';
 
     const G = D.goals || [];
-    if (G.length) h += '<div class="card"><h3>🎯 Цели и копилки <small>нажми — пополнить</small></h3>' + G.map(g => {
+    if (G.length) h += '<div class="card"><h3>🎯 Цели и копилки <small>нажми на цель</small></h3>' + G.map(g => {
       const pc = g.target ? Math.min(1, g.saved / g.target) : 0;
       return '<div class="goal" data-goal="' + esc(g.n) + '"><div class="t"><span>' + esc(g.n) + '</span><span class="num">' + rub(g.saved) + (g.target ? ' / ' + short(g.target) : '') + '</span></div>' +
         '<div class="track" style="margin-top:8px"><div class="fill" style="width:' + Math.round(pc * 100) + '%;background:var(--green)"></div></div>' +
@@ -514,37 +514,49 @@
   function goalSheet(name) {
     haptic();
     const g = (D.goals || []).filter(x => x.n === name)[0]; if (!g) return;
-    const Gs = { mode: g.target ? 'add' : 'target', v: '' };
+    const Gs = { mode: 'add', v: '', nn: g.n, tg: g.target ? String(Math.round(g.target)) : '', dt: g.untilIso || '' };
+    const errTxt = j => j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'exists' ? 'Такое название уже есть' : 'Не получилось' + (j.msg ? ': ' + j.msg : '');
+    const done = (j, txt) => { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} closeAny(); toast(txt); render(j); };
     const save = () => {
-      const v = +Gs.v; if (!(v > 0)) return toast('Введи сумму', true);
       if (DEMO) { closeAny(); return toast('Демо: не сохраняется'); }
-      try { tg.MainButton.showProgress(); } catch (e) {}
-      (Gs.mode === 'add' ? api({ api: 'add', a: String(v), c: g.n, t: 's', cur: 'RUB', k: Date.now().toString(36) }) : api({ api: 'goal', n: g.n, v: String(v) })).then(j => {
-        try { tg.MainButton.hideProgress(); } catch (e) {}
-        if (!j.ok) return toast(j.err === 'limit' ? 'Бесплатные записи закончились' : 'Не получилось', true);
-        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-        closeAny(); toast(Gs.mode === 'add' ? '✓ +' + rub(v) + ' в «' + g.n + '»' : '✓ Цель: ' + rub(v)); render(j);
-      }).catch(() => {
-        // запрос мог дойти, но ответ потерялся — перепроверяем по свежим данным
-        toast('Проверяю, записалось ли…');
-        api({ api: 'dash' }).then(j => { if (!j.ok) throw 0; const g2 = (j.goals || []).filter(x => x.n === g.n)[0];
-          const okk = g2 && (Gs.mode === 'add' ? g2.saved > g.saved : g2.target === v);
-          if (okk) { closeAny(); toast('✓ Готово'); } else toast('Не записалось — попробуй ещё раз', true);
-          render(j); }).catch(() => toast('Нет связи — проверь интернет', true));
-      });
+      if (Gs.mode === 'add') {
+        const v = +Gs.v; if (!(v > 0)) return toast('Введи сумму', true);
+        try { tg.MainButton.showProgress(); } catch (e) {}
+        api({ api: 'gadd', n: g.n, a: String(v) }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, '✓ +' + rub(v) + ' в «' + g.n + '»'); })
+          .catch(e => toast('Нет ответа от бота' + (e && e.name === 'AbortError' ? ' (60 сек)' : '') + ' — попробуй ещё раз', true));
+      } else {
+        const nn = Gs.nn.trim(); if (!nn) return toast('Введи название', true);
+        try { tg.MainButton.showProgress(); } catch (e) {}
+        api({ api: 'goal', n: g.n, v: Gs.tg || '0', dt: Gs.dt, nn: nn }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, '✓ Цель обновлена'); })
+          .catch(() => toast('Нет ответа от бота — попробуй ещё раз', true));
+      }
     };
     const drawG = () => {
       const sh = document.getElementById('sheet2'); if (!sh) return;
-      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750;margin-bottom:10px">🎯 ' + esc(g.n) + '</div>' +
-        '<div class="seg"><button class="i' + (Gs.mode === 'add' ? ' on' : '') + '" data-gm="add">Пополнить</button><button class="' + (Gs.mode === 'target' ? 'on' : '') + '" data-gm="target">Сумма цели</button></div>' +
-        '<div class="amt"><input id="gv" inputmode="numeric" placeholder="' + (Gs.mode === 'target' && g.target ? Math.round(g.target) : '0') + '" value="' + esc(Gs.v) + '"></div>' +
-        '<div class="hint" style="text-align:center">' + (Gs.mode === 'add' ? 'Сколько кладёшь сейчас, ₽ · накоплено ' + rub(g.saved) + (g.target ? ' из ' + rub(g.target) : '') : 'Сколько нужно собрать всего, ₽') + '</div>' +
-        (tg ? '' : '<button class="btn" id="gsv" style="margin-top:14px">Сохранить</button>');
-      sh.querySelector('#gv').oninput = e => { Gs.v = e.target.value.replace(/\D/g, ''); e.target.value = Gs.v; };
-      sh.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { Gs.mode = b.dataset.gm; Gs.v = ''; haptic(); drawG(); try { tg.MainButton.setParams({ text: Gs.mode === 'add' ? 'Пополнить' : 'Сохранить цель' }); } catch (e) {} });
-      const b = sh.querySelector('#gsv'); if (b) b.onclick = save;
+      const pc = g.target ? Math.round(Math.min(1, g.saved / g.target) * 100) : 0;
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750;margin-bottom:4px">🎯 ' + esc(g.n) + '</div>' +
+        '<div class="hint" style="margin-bottom:10px">Накоплено ' + rub(g.saved) + (g.target ? ' из ' + rub(g.target) + ' · ' + pc + '%' : '') + (g.until ? ' · до ' + esc(g.until) : '') + '</div>' +
+        '<div class="seg"><button class="i' + (Gs.mode === 'add' ? ' on' : '') + '" data-gm="add">＋ Пополнить</button><button class="' + (Gs.mode === 'set' ? 'on' : '') + '" data-gm="set">✏️ Настроить</button></div>' +
+        (Gs.mode === 'add'
+          ? '<div class="amt"><input id="gv" inputmode="numeric" placeholder="0" value="' + esc(Gs.v) + '"></div><div class="hint" style="text-align:center">Сколько кладёшь сейчас, ₽</div>'
+          : '<div class="lbl2">Название</div><input class="note" id="gn" maxlength="40" value="' + esc(Gs.nn) + '" style="margin-top:0">' +
+            '<div class="lbl2">Нужно собрать, ₽</div><input class="note" id="gt" inputmode="numeric" placeholder="например 150000" value="' + esc(Gs.tg) + '" style="margin-top:0">' +
+            '<div class="lbl2">К какой дате</div><input class="note" id="gd" type="date" value="' + esc(Gs.dt) + '" style="margin-top:0;color-scheme:dark">' +
+            '<button class="link" id="grm" style="color:var(--red);margin-top:14px">🗑 Убрать цель</button>') +
+        (tg ? '' : '<button class="btn" id="gsv" style="margin-top:14px">' + (Gs.mode === 'add' ? 'Пополнить' : 'Сохранить') + '</button>');
+      const q = id => sh.querySelector(id);
+      if (q('#gv')) q('#gv').oninput = e => { Gs.v = e.target.value.replace(/\D/g, ''); e.target.value = Gs.v; };
+      if (q('#gn')) q('#gn').oninput = e => { Gs.nn = e.target.value; };
+      if (q('#gt')) q('#gt').oninput = e => { Gs.tg = e.target.value.replace(/\D/g, ''); e.target.value = Gs.tg; };
+      if (q('#gd')) q('#gd').onchange = e => { Gs.dt = e.target.value; };
+      if (q('#grm')) q('#grm').onclick = () => {
+        const go = () => { if (DEMO) { closeAny(); return toast('Демо'); } api({ api: 'goal', n: g.n, rm: 1 }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, 'Цель убрана'); }).catch(() => toast('Нет связи', true)); };
+        if (tg && tg.showConfirm) tg.showConfirm('Убрать цель «' + g.n + '»? Записи пополнений останутся в таблице.', ok => ok && go()); else if (confirm('Убрать цель?')) go();
+      };
+      sh.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { Gs.mode = b.dataset.gm; haptic(); drawG(); try { tg.MainButton.setParams({ text: Gs.mode === 'add' ? 'Пополнить' : 'Сохранить' }); } catch (e) {} });
+      const b = q('#gsv'); if (b) b.onclick = save;
     };
-    miniSheet('', save, Gs.mode === 'add' ? 'Пополнить' : 'Сохранить цель'); drawG();
+    miniSheet('', save, 'Пополнить'); drawG();
   }
 
   // ===== «Итоги месяца» картинкой =====
@@ -794,7 +806,7 @@
     ops.forEach((o, i) => { o.r = i + 2; o.o = o.a; o.cu = 'RUB'; });
     return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
       cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
-      goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }],
+      goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }],
       plan: { 'Продукты': 22000, 'Кафе и рестораны': 8000, 'Такси': 5000, 'Доставка еды': 6000, 'Развлечения': 5000, 'Аренда и ипотека': 45000 } };
   }
 
