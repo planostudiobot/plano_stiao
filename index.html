@@ -436,7 +436,7 @@
     const f = F, k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (DEMO) { toast('Демо: запись не сохраняется'); return closeSheet(); }
     try { tg.MainButton.showProgress(); } catch (e) {}
-    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, c: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, c: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '', fast: 1 })).then(j => {
+    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, cat: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, cat: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '', fast: 1 })).then(j => {
       try { tg.MainButton.hideProgress(); } catch (e) {}
       if (!j.ok) {
         if (j.err === 'limit') { closeSheet(); return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Все записи сохранены. Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } }); }
@@ -504,7 +504,7 @@
       if (!L.c) return toast('Выбери категорию', true);
       if (DEMO) { closeAny(); return toast('Демо: лимит не сохраняется'); }
       try { tg.MainButton.showProgress(); } catch (e) {}
-      api({ api: 'lim', c: L.c, v: L.v || '0', fast: 1 }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+      api({ api: 'lim', cat: L.c, v: L.v || '0', fast: 1 }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
         closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); if (j.fast) { D.plan = D.plan || {}; if (+L.v) D.plan[L.c] = +L.v; else delete D.plan[L.c]; render(D); return refresh(); } render(j); }).catch(e => toast(netErr(e), true));
     };
     const drawL = () => {
