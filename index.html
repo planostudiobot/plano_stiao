@@ -194,7 +194,10 @@
   const tg = window.Telegram && Telegram.WebApp;
   if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#0E0E10'); tg.setBackgroundColor('#0E0E10'); } catch (e) {} }
   const qs = new URLSearchParams(location.search);
-  const API = qs.get('api') || 'https://script.google.com/macros/s/AKfycbyxttBgJBgIzEuCnzx_bYrrji8sASrBTSQ8NeyinBbRKB2tgRfPGILgz18fdhIkaJKN/exec';
+  // Основной адрес бота — всегда этот (обновляй через «Управление развёртываниями → Новая версия», адрес не меняется).
+  // ?api= из ссылки — только запасной: в нём мог остаться адрес старого развёртывания со старым кодом.
+  const API_MAIN = 'https://script.google.com/macros/s/AKfycbyxttBgJBgIzEuCnzx_bYrrji8sASrBTSQ8NeyinBbRKB2tgRfPGILgz18fdhIkaJKN/exec';
+  const API = API_MAIN || qs.get('api');
   const DEMO = qs.get('demo') === '1';
   const $app = document.getElementById('app');
   const MONTHS = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
@@ -217,7 +220,9 @@
   const api = (p) => {
     const ctl = window.AbortController ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 60000);
     return fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + new URLSearchParams(Object.assign({ init: tg.initData }, p)).toString(), ctl ? { signal: ctl.signal } : {})
-      .then(r => r.text()).then(t => { try { return JSON.parse(t); } catch (e) { console.log('api raw', t.slice(0, 300)); throw new Error('bad'); } })
+      .then(r => r.text()).then(t => { try { return JSON.parse(t); } catch (e) { console.log('api raw', t.slice(0, 300));
+        if (/PLANO bot is running/.test(t)) return { ok: false, err: 'old', msg: 'бот на старой версии — обнови развёртывание' };
+        return { ok: false, err: 'bad', msg: 'бот ответил не так: ' + t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) }; } })
       .finally(() => { clearTimeout(tm); if (p.api !== 'dash' && p.api !== 'ev') try { tg.MainButton.hideProgress(); } catch (e) {} });
   };
   function toast(t, err) { let el = document.getElementById('toast'); if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; document.body.appendChild(el); }
@@ -234,7 +239,7 @@
   function load() {
     if (DEMO && qs.get('splash')) return;
     if (qs.get('tour') === '1' && !load.t) { load.t = 1; return tour(); }
-    if (DEMO) { homeSt = qs.get('home') || null; return render(demo()); }
+    if (DEMO) { homeSt = qs.get('home') || null; if (qs.get('dump')) window.__demo = demo(); return render(demo()); }
     if (!tg || !tg.initData) return fail('🔒', 'Открой из бота', 'Дашборд открывается кнопкой «📊 Дашборд» в чате с PLANO.', null);
     api({ api: 'dash' })
       .then(j => {
@@ -493,8 +498,8 @@
       if (!L.c) return toast('Выбери категорию', true);
       if (DEMO) { closeAny(); return toast('Демо: лимит не сохраняется'); }
       try { tg.MainButton.showProgress(); } catch (e) {}
-      api({ api: 'lim', c: L.c, v: L.v || '0' }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось', true);
-        closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); render(j); }).catch(() => toast('Нет связи', true));
+      api({ api: 'lim', c: L.c, v: L.v || '0' }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+        closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); try { render(j); } catch (e) { console.log(e); load(); } }).catch(e => toast('Нет связи' + (e && e.name === 'AbortError' ? ' (бот не ответил за 60 сек)' : ''), true));
     };
     const drawL = () => {
       const sh = document.getElementById('sheet2'); if (!sh) return;
@@ -622,7 +627,7 @@
     h += '<div class="foot">PLANO STUDIO</div>';
     $app.innerHTML = h;
     const act = (p, optimistic) => { if (optimistic) optimistic(); drawPlan(); if (DEMO) return;
-      api(p).then(j => { if (!j.ok) { toast(j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'nohab' ? 'Сначала добавь привычку' : j.err === 'changed' ? 'Список изменился — обновил' : 'Не получилось', true); PL = null; return drawPlan(); }
+      api(p).then(j => { if (!j.ok) { toast(j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'nohab' ? 'Сначала добавь привычку' : j.err === 'changed' ? 'Список изменился — обновил' : 'Не получилось' + (j.msg ? ': ' + j.msg : ''), true); PL = null; return drawPlan(); }
         PL = j; if (TAB === 'plan') drawPlan(); }).catch(() => toast('Нет связи', true)); };
     $app.querySelectorAll('[data-tk]').forEach(el => el.onclick = () => { const k = T.filter(z => z.id === el.dataset.tk)[0]; try { tg.HapticFeedback.impactOccurred(k.done ? 'light' : 'medium'); } catch (e) {}
       act({ api: 'ttog', id: k.id }, () => { k.done = !k.done; }); });
