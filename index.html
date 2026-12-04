@@ -436,18 +436,19 @@
     const f = F, k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (DEMO) { toast('Демо: запись не сохраняется'); return closeSheet(); }
     try { tg.MainButton.showProgress(); } catch (e) {}
-    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, c: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, c: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '' })).then(j => {
+    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, c: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, c: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '', fast: 1 })).then(j => {
       try { tg.MainButton.hideProgress(); } catch (e) {}
       if (!j.ok) {
         if (j.err === 'limit') { closeSheet(); return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Все записи сохранены. Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } }); }
         try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
-        return toast(j.err === 'amount' ? 'Проверь сумму' : j.err === 'changed' ? 'Таблицу меняли — открой дашборд заново' : 'Не получилось — попробуй ещё раз', true);
+        return toast(j.err === 'amount' ? 'Проверь сумму' : j.err === 'changed' ? 'Таблицу меняли — открой дашборд заново' : 'Не получилось' + (j.msg ? ': ' + j.msg : ' — попробуй ещё раз'), true);
       }
       try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
       closeSheet();
       toast(f.edit ? '✓ Исправлено' : '✓ ' + f.c + ' ' + (f.t === 'i' ? '+' : '−') + f.a + ' ' + (SYM[f.cur] || f.cur));
+      if (j.fast) return refresh();
       cur = j.today ? j.today.slice(0, 7) : cur; render(j);
-    }).catch(() => { try { tg.MainButton.hideProgress(); } catch (e) {} toast('Нет связи — попробуй ещё раз', true); });
+    }).catch(e => { try { tg.MainButton.hideProgress(); } catch (x) {} toast(netErr(e), true); });
   }
 
   // ===== удаление =====
@@ -463,6 +464,11 @@
       }).catch(() => toast('Нет связи', true));
     });
   }
+
+  // после быстрой записи — тихо подтягиваем свежий дашборд
+  function refresh(n) { api({ api: 'dash' }).then(j => { if (j.ok) render(j); }).catch(() => { if ((n || 0) < 2) setTimeout(() => refresh((n || 0) + 1), 3000); }); }
+  // показываем причину сбоя, а не просто «Нет связи»
+  function netErr(e) { return e && e.name === 'AbortError' ? 'Бот не ответил за 60 сек — попробуй ещё раз' : 'Нет связи с ботом' + (e && e.message ? ' (' + String(e.message).slice(0, 60) + ')' : ''); }
 
   // ===== меню записи: изменить / удалить =====
   function miniSheet(html, onMain, mainText) {
@@ -498,8 +504,8 @@
       if (!L.c) return toast('Выбери категорию', true);
       if (DEMO) { closeAny(); return toast('Демо: лимит не сохраняется'); }
       try { tg.MainButton.showProgress(); } catch (e) {}
-      api({ api: 'lim', c: L.c, v: L.v || '0' }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
-        closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); try { render(j); } catch (e) { console.log(e); load(); } }).catch(e => toast('Нет связи' + (e && e.name === 'AbortError' ? ' (бот не ответил за 60 сек)' : ''), true));
+      api({ api: 'lim', c: L.c, v: L.v || '0', fast: 1 }).then(j => { try { tg.MainButton.hideProgress(); } catch (e) {} if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+        closeAny(); toast(+L.v ? '✓ Лимит: ' + L.c + ' — ' + rub(+L.v) : '✓ Лимит убран'); if (j.fast) { D.plan = D.plan || {}; if (+L.v) D.plan[L.c] = +L.v; else delete D.plan[L.c]; render(D); return refresh(); } render(j); }).catch(e => toast(netErr(e), true));
     };
     const drawL = () => {
       const sh = document.getElementById('sheet2'); if (!sh) return;
@@ -521,19 +527,19 @@
     const g = (D.goals || []).filter(x => x.n === name)[0]; if (!g) return;
     const Gs = { mode: 'add', v: '', nn: g.n, tg: g.target ? String(Math.round(g.target)) : '', dt: g.untilIso || '' };
     const errTxt = j => j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'exists' ? 'Такое название уже есть' : 'Не получилось' + (j.msg ? ': ' + j.msg : '');
-    const done = (j, txt) => { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} closeAny(); toast(txt); render(j); };
+    const done = (j, txt) => { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} closeAny(); toast(txt); if (j.fast) { render(D); refresh(); } else render(j); };
     const save = () => {
       if (DEMO) { closeAny(); return toast('Демо: не сохраняется'); }
       if (Gs.mode === 'add') {
         const v = +Gs.v; if (!(v > 0)) return toast('Введи сумму', true);
         try { tg.MainButton.showProgress(); } catch (e) {}
-        api({ api: 'gadd', n: g.n, a: String(v) }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, '✓ +' + rub(v) + ' в «' + g.n + '»'); })
-          .catch(e => toast('Нет ответа от бота' + (e && e.name === 'AbortError' ? ' (60 сек)' : '') + ' — попробуй ещё раз', true));
+        api({ api: 'gadd', n: g.n, a: String(v), fast: 1 }).then(j => { if (!j.ok) return toast(errTxt(j), true); if (j.fast) g.saved += v; done(j, '✓ +' + rub(v) + ' в «' + g.n + '»'); })
+          .catch(e => toast(netErr(e), true));
       } else {
         const nn = Gs.nn.trim(); if (!nn) return toast('Введи название', true);
         try { tg.MainButton.showProgress(); } catch (e) {}
-        api({ api: 'goal', n: g.n, v: Gs.tg || '0', dt: Gs.dt, nn: nn }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, '✓ Цель обновлена'); })
-          .catch(() => toast('Нет ответа от бота — попробуй ещё раз', true));
+        api({ api: 'goal', n: g.n, v: Gs.tg || '0', dt: Gs.dt, nn: nn, fast: 1 }).then(j => { if (!j.ok) return toast(errTxt(j), true); if (j.fast) { g.n = nn; g.target = +Gs.tg || 0; } done(j, '✓ Цель обновлена'); })
+          .catch(e => toast(netErr(e), true));
       }
     };
     const drawG = () => {
