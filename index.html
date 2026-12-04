@@ -139,6 +139,15 @@
   .addrow button { border: 0; background: var(--gold); color: #17130C; border-radius: 12px; padding: 0 16px; font-weight: 800; font-size: 18px; }
   .prog { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin: 2px 0 6px; }
   .prog i { display: block; height: 100%; background: var(--green); border-radius: 99px; transition: width .4s; }
+  .cmp { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; cursor: pointer; } .cmp:first-of-type { border-top: 0; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .cal .cw { text-align: center; color: var(--muted); font-size: 11px; font-weight: 700; padding-bottom: 2px; }
+  .cal .cd { aspect-ratio: 1; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .cal .cd[data-day] { cursor: pointer; } .cal .cd.td { outline: 2px solid var(--beige); } .cal .cd.fut { opacity: .35; }
+  .mbars { display: flex; gap: 8px; align-items: flex-end; height: 128px; padding-top: 6px; }
+  .mbars .mb { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+  .mbars .col { width: 100%; border-radius: 7px 7px 3px 3px; background: #3A3226; } .mbars .col.on { background: var(--gold); }
+  .mbars .v { font-size: 10px; color: var(--muted); } .mbars .l { font-size: 11px; color: var(--muted); font-weight: 700; }
   .ways { display: flex; gap: 8px; margin: 12px 0 4px; }
   .ways button { flex: 1; border: 1px solid #3A3226; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px 6px; font-weight: 750; font-size: 14px; }
   .got { margin: 4px 0 12px; } .got .r { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; } .got .r:first-child { border-top: 0; }
@@ -295,10 +304,13 @@
         '<div class="delta ' + (dlt > 0 ? 'up' : 'down') + '">' + (dlt > 0 ? '▲ +' : '▼ ') + dlt + '% к прошлому месяцу</div>') +
       '<div class="grid">' +
         kpi('Доходы', rub(S.i), S.i ? 'g' : '') + kpi('Остаток', rub(left), left < 0 ? 'r' : left > 0 ? 'g' : '') +
-        kpi('В среднем в день', rub(perDay), '') + (isCur && passed >= 7 ? kpi('Прогноз на месяц', rub(forecast), '') : kpi('Отложено', rub(S.s), '')) +
+        kpi('В среднем в день', rub(perDay), '') + kpi('Отложено', rub(S.s), '') +
       '</div>' + (rate !== null && S.s ? '<div class="sub" style="margin-top:10px">Отложено ' + rate + '% дохода' + (rate >= 20 ? ' — отлично, цель от 20% ✓' : '') + '</div>' : '') +
       (S.e > 0 ? '<button class="story" id="story">📸 Итоги ' + MONTHS[m - 1].replace(/ь$/, 'я').replace(/й$/, 'я').replace(/т$/, 'та') + ' — картинкой для сторис</button>' : '') +
       '</div>';
+
+    // «Можно тратить сегодня» + прогноз (только текущий месяц)
+    if (isCur) h += todayCard(S, dim, passed, tdSum);
 
     // donut
     const cats = Object.keys(S.cat).sort((a, b) => S.cat[b] - S.cat[a]);
@@ -309,6 +321,8 @@
         donut(parts, S.e) + '<div class="legend">' + parts.map((p, i) => '<div class="lg' + (hl !== null && hl !== i ? ' dim' : '') + '" data-i="' + i + '"><i style="background:' + p.col + '"></i><span>' + esc(p.c) + '</span><b class="num">' + Math.round(p.v / S.e * 100) + '%</b></div>').join('') +
         '</div></div></div>';
     }
+
+    h += compareCard(S, isCur, passed) + famCard(S);
 
     // budget
     const plan = D.plan || {}, pk = Object.keys(plan);
@@ -326,11 +340,12 @@
     // charts: days / months
     h += '<div class="card"><div class="tabs"><button data-ch="days" class="' + (chart === 'days' ? 'on' : '') + '">По дням</button><button data-ch="year" class="' + (chart === 'year' ? 'on' : '') + '">По месяцам</button></div>' +
       (chart === 'days' ? daysChart(S, y, m, dim, isCur ? today : null) : yearChart()) + '</div>';
+    h += calCard(S, y, m, dim, isCur ? today : null);
 
     // ops
     const last = D.ops.filter(o => ym(o.d) === cur).slice(-12).reverse();
     if (last.length) h += '<div class="card ops"><h3>Последние записи <small>нажми — изменить</small></h3>' + last.map(o =>
-      '<div class="op" data-r="' + o.r + '" data-d="' + o.d + '" data-o="' + o.o + '" data-cu="' + o.cu + '" data-c="' + esc(o.c) + '" data-m="' + esc(o.m) + '" data-t="' + o.t + '" data-n="' + esc((o.m || o.c) + ' ' + (o.t === 'i' ? '+' : '−') + rub(o.a)) + '"><div class="ico">' + (o.t === 'i' ? '💰' : o.t === 's' ? '🎯' : (ICON[o.c] || '🧾')) + '</div><div class="mid"><div class="c">' + esc(o.m || o.c) + '</div><div class="m">' + esc(o.c) + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</div></div>' +
+      '<div class="op" data-r="' + o.r + '" data-d="' + o.d + '" data-o="' + o.o + '" data-cu="' + o.cu + '" data-c="' + esc(o.c) + '" data-m="' + esc(o.m) + '" data-t="' + o.t + '" data-n="' + esc((o.m || o.c) + ' ' + (o.t === 'i' ? '+' : '−') + rub(o.a)) + '"><div class="ico">' + (o.t === 'i' ? '💰' : o.t === 's' ? '🎯' : (ICON[o.c] || '🧾')) + '</div><div class="mid"><div class="c">' + esc(o.m || o.c) + '</div><div class="m">' + esc(o.c) + (o.w && (D.fam || {}).names && D.fam.names.length ? ' · ' + esc(o.w) : '') + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</div></div>' +
       '<div class="a num' + (o.t === 'i' ? ' i' : '') + '">' + (o.t === 'i' ? '+' : '−') + rub(o.a) + '</div></div>').join('') + '</div>';
 
     const G = D.goals || [];
@@ -341,7 +356,7 @@
         '<div class="s">' + (g.target ? Math.round(pc * 100) + '%' + (g.until ? ' · до ' + esc(g.until) : '') + (g.month ? ' · откладывай ' + rub(g.month) + '/мес' : '') : 'Сумма цели не задана — нажми, чтобы указать') + '</div></div>'; }).join('') + '</div>';
     if (homeSt === 'missed') h += '<div class="card home"><div class="ic">📲</div><div class="tx"><b>PLANO на экран телефона</b><span>Открывай дашборд одним касанием, без поиска чата</span></div><button id="home">Добавить</button></div>';
     // CTA
-    if (!D.owned) h += '<div class="card cta"><h3 style="margin-bottom:4px">📊 Вся история — в Google-таблице</h3><p>Дашборд, аналитика, бюджет, цели и итоги года — 10 вкладок с графиками. Все твои записи останутся, править можно с телефона и компьютера.</p><button class="btn" id="buy">Забрать таблицу — ' + rub(D.price || 690) + '</button></div>';
+    if (!D.owned) h += '<button class="link" id="buy" style="display:block;margin:6px auto 0;color:var(--muted);font-weight:600">📊 Мои данные в Google-таблице →</button>';
     h += '<div class="foot">PLANO STUDIO</div><div style="height:70px"></div>';
 
     $app.innerHTML = h;
@@ -354,9 +369,103 @@
     const hb = document.getElementById('home'); if (hb) hb.onclick = () => { haptic(); try { tg.addToHomeScreen(); } catch (e) {} };
     $app.querySelectorAll('.chip').forEach(b => b.onclick = () => { cur = b.dataset.m; hl = null; haptic(); draw(months); });
     $app.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { chart = b.dataset.ch; haptic(); draw(months); });
-    $app.querySelectorAll('.lg').forEach(b => b.onclick = () => { const i = +b.dataset.i; hl = hl === i ? null : i; haptic(); draw(months); });
+    $app.querySelectorAll('.lg').forEach(b => b.onclick = () => { const c = b.querySelector('span').textContent; if (c !== 'Остальное') return catSheet(c); const i = +b.dataset.i; hl = hl === i ? null : i; haptic(); draw(months); });
+    $app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => catSheet(b.dataset.cat));
+    $app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => daySheet(b.dataset.day));
+    const tl = document.getElementById('tdlim'); if (tl) tl.onclick = () => limSheet('', '');
+    const fi = document.getElementById('faminv'); if (fi) fi.onclick = famInvite;
     const buy = document.getElementById('buy');
     if (buy) buy.onclick = () => { haptic(); const u = 'https://t.me/' + (D.bot || 'planostudio_bot') + '?start=buy'; if (tg) { tg.openTelegramLink(u); tg.close(); } else location.href = u; };
+  }
+
+  // ===== «Можно тратить сегодня» и прогноз =====
+  const FIXED = ['Аренда и ипотека', 'Коммунальные услуги', 'Связь и интернет', 'Подписки', 'Налоги и комиссии', 'Образование', 'Кредиты'];
+  function todayCard(S, dim, passed, tdSum) {
+    const plan = D.plan || {}, tp = Object.keys(plan).reduce((t, c) => t + plan[c], 0);
+    const recDays = new Set(D.ops.map(o => o.d)).size;
+    let h = '<div class="card"><h3>Сегодня</h3>';
+    if (tp > 0) {
+      const before = S.e - tdSum, daysLeft = dim - passed + 1, perDay = (tp - before) / daysLeft, can = perDay - tdSum;
+      h += '<div class="lbl2" style="margin-top:0">Можно тратить сегодня</div><div class="big num" style="font-size:34px;color:' + (can >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (can >= 0 ? rub(can) : '−' + rub(-can)) + '</div>' +
+        '<div class="sub">' + (perDay > 0 ? 'чтобы уложиться в бюджет ' + rub(tp) + ': до ' + rub(perDay) + ' в день' : 'бюджет месяца уже исчерпан — сегодня лучше без лишних трат') + (tdSum ? ' · сегодня уже ' + rub(tdSum) : '') + '</div>';
+    } else h += '<p class="hint" style="margin:0 0 8px">Поставь лимиты — и я каждый день буду показывать, сколько можно тратить, чтобы уложиться в месяц.</p><button class="link" id="tdlim">＋ Поставить лимиты</button>';
+    // прогноз — после 7 дней с записями
+    if (recDays >= 7 && passed >= 3) {
+      let fix = 0, vr = 0; S.ops.filter(o => o.t === 'e').forEach(o => { if (FIXED.indexOf(o.c) >= 0) fix += o.a; else vr += o.a; });
+      const fc = fix + vr / passed * dim, diff = tp ? fc - tp : 0;
+      h += '<div class="lbl2">Прогноз на конец месяца</div><div class="num" style="font-size:22px;font-weight:800">' + rub(fc) + '</div>' +
+        (tp ? '<div class="sub" style="color:' + (diff > 0 ? 'var(--red)' : 'var(--green)') + '">' + (diff > 0 ? 'на ' + rub(diff) + ' больше лимита — притормози' : 'на ' + rub(-diff) + ' меньше лимита ✓') + '</div>'
+            : '<div class="sub">при таком темпе трат</div>');
+    } else h += '<div class="sub" style="margin-top:12px">📈 Прогноз на конец месяца появится после 7 дней записей' + (recDays ? ' — осталось ' + (7 - recDays) : '') + '.</div>';
+    return h + '</div>';
+  }
+
+  // ===== месяц к месяцу =====
+  function compareCard(S, isCur, passed) {
+    const pm = prevMonth(cur), P = sums(pm);
+    if (!P.ops.length) return '';
+    const pc = {}; P.ops.filter(o => o.t === 'e' && (!isCur || +o.d.slice(8, 10) <= passed)).forEach(o => pc[o.c] = (pc[o.c] || 0) + o.a);
+    const pTot = Object.values(pc).reduce((a, b) => a + b, 0);
+    const keys = [...new Set(Object.keys(pc).concat(Object.keys(S.cat)))];
+    const rows = keys.map(c => ({ c: c, d: (S.cat[c] || 0) - (pc[c] || 0) })).filter(r => Math.abs(r.d) >= 100).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5);
+    if (!rows.length) return '';
+    const pmm = +pm.slice(5, 7), dt = S.e - pTot;
+    const inst = ['январём', 'февралём', 'мартом', 'апрелем', 'маем', 'июнем', 'июлем', 'августом', 'сентябрём', 'октябрём', 'ноябрём', 'декабрём'][pmm - 1];
+    return '<div class="card"><h3>Сравнение с ' + inst + ' <small>' + (isCur ? 'за те же ' + passed + ' дн.' : 'весь месяц') + '</small></h3>' +
+      '<div class="sub" style="margin:-6px 0 6px">Всего ' + (dt > 0 ? '<b style="color:var(--red)">+' + rub(dt) + '</b>' : '<b style="color:var(--green)">−' + rub(-dt) + '</b>') + ' · нажми на категорию</div>' +
+      rows.map(r => '<div class="cmp" data-cat="' + esc(r.c) + '"><span>' + (ICON[r.c] || '•') + ' ' + esc(r.c) + '</span><b class="num" style="color:' + (r.d > 0 ? 'var(--red)' : 'var(--green)') + '">' + (r.d > 0 ? '▲ +' : '▼ −') + rub(Math.abs(r.d)) + '</b></div>').join('') + '</div>';
+  }
+
+  // ===== семья =====
+  function famCard(S) {
+    const F = D.fam || {};
+    if (F.names && F.names.length) {
+      const by = {}; F.names.forEach(n => by[n] = 0); S.ops.filter(o => o.t === 'e').forEach(o => { const w = o.w || F.names[0]; by[w] = (by[w] || 0) + o.a; });
+      const mx = Math.max(1, ...Object.values(by));
+      return '<div class="card"><h3>👨‍👩‍👧 Кто сколько потратил' + (F.owner && F.free > 0 ? ' <button class="link" id="faminv">＋ пригласить</button>' : '') + '</h3>' +
+        Object.keys(by).sort((a, b) => by[b] - by[a]).map((n, i) => '<div class="bar"><div class="t"><span>' + esc(n) + '</span><span class="num">' + rub(by[n]) + (S.e ? ' · ' + Math.round(by[n] / S.e * 100) + '%' : '') + '</span></div><div class="track"><div class="fill" style="width:' + (by[n] / mx * 100) + '%;background:' + PAL[i] + '"></div></div></div>').join('') + '</div>';
+    }
+    if (F.owner && F.link) return '<div class="card home"><div class="ic">👨‍👩‍👧</div><div class="tx"><b>Семейный бюджет</b><span>Партнёр пишет траты боту — всё в одном дашборде, видно, кто сколько тратит</span></div><button id="faminv">Пригласить</button></div>';
+    return '';
+  }
+  function famInvite() {
+    haptic(); const F = D.fam || {}; if (!F.link) return;
+    const u = 'https://t.me/share/url?url=' + encodeURIComponent(F.link) + '&text=' + encodeURIComponent('Давай вести общий бюджет в PLANO — пиши траты боту, всё попадёт в наш общий дашборд 👇');
+    if (tg) tg.openTelegramLink(u); else window.open(u);
+  }
+
+  // ===== календарь трат =====
+  function calCard(S, y, m, dim, today) {
+    const first = (new Date(y, m - 1, 1).getDay() + 6) % 7, vals = [];
+    for (let d = 1; d <= dim; d++) { const k = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'); vals.push([k, S.ops.filter(o => o.d === k && o.t === 'e' && FIXED.indexOf(o.c) < 0).reduce((t, o) => t + o.a, 0)]); }
+    const mx = Math.max(1, ...vals.map(v => v[1]));
+    let g = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'].map(w => '<div class="cw">' + w + '</div>').join('') + '<div></div>'.repeat(first);
+    vals.forEach(([k, v], i) => { const a = v ? .18 + .82 * Math.sqrt(v / mx) : 0, fut = today && k > today;
+      g += '<div class="cd' + (k === today ? ' td' : '') + (fut ? ' fut' : '') + '"' + (v ? ' data-day="' + k + '"' : '') + ' style="background:' + (v ? 'rgba(216,185,138,' + a.toFixed(2) + ')' : 'var(--card2)') + ';color:' + (a > .55 ? '#17130C' : 'var(--muted)') + '">' + (i + 1) + '</div>'; });
+    const top = vals.slice().sort((a, b) => b[1] - a[1])[0];
+    return '<div class="card"><h3>Календарь трат <small>без аренды и счетов</small></h3><div class="cal">' + g + '</div>' +
+      (top && top[1] ? '<div class="sub" style="margin-top:10px">Самый дорогой день — ' + +top[0].slice(8) + ' ' + MSHORT[m - 1] + ': ' + rub(top[1]) + ' · нажми на день</div>' : '') + '</div>';
+  }
+  function opRow(o) { return '<div class="r"><div>' + esc(o.m || o.c) + '<small>' + esc(o.c) + (o.w && (D.fam || {}).names && D.fam.names.length ? ' · ' + esc(o.w) : '') + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</small></div><b class="num" style="color:' + (o.t === 'i' ? 'var(--green)' : 'var(--beige)') + '">' + (o.t === 'i' ? '+' : '−') + rub(o.a) + '</b></div>'; }
+  function daySheet(k) {
+    haptic(); const L = D.ops.filter(o => o.d === k), tot = L.filter(o => o.t === 'e').reduce((t, o) => t + o.a, 0);
+    miniSheet('<div style="font-size:18px;font-weight:750">' + +k.slice(8) + ' ' + MSHORT[+k.slice(5, 7) - 1] + ' — ' + rub(tot) + '</div><div class="got" style="margin-top:8px;max-height:55vh;overflow:auto">' + L.map(opRow).join('') + '</div>');
+  }
+
+  // ===== категория по нажатию =====
+  function catSheet(c) {
+    haptic();
+    const ms = []; let d = cur; for (let i = 0; i < 6; i++) { ms.unshift(d); d = prevMonth(d); }
+    const vals = ms.map(mo => D.ops.filter(o => ym(o.d) === mo && o.c === c && o.t !== 'i').reduce((t, o) => t + o.a, 0));
+    const done = vals.slice(0, -1).filter(v => v > 0), avg = done.length ? done.reduce((a, b) => a + b, 0) / done.length : 0;
+    const mx = Math.max(1, ...vals), now = vals[vals.length - 1], lim = (D.plan || {})[c];
+    const L = D.ops.filter(o => ym(o.d) === cur && o.c === c).slice().reverse();
+    const bars = '<div class="mbars">' + vals.map((v, i) => { const mm = +ms[i].slice(5, 7); return '<div class="mb"><div class="v num">' + (v ? short(v) : '') + '</div><div class="col' + (i === 5 ? ' on' : '') + '" style="height:' + Math.max(3, v / mx * 90) + 'px"></div><div class="l">' + MSHORT[mm - 1] + '</div></div>'; }).join('') + '</div>';
+    const sh = miniSheet('<div style="font-size:19px;font-weight:800">' + (ICON[c] || '•') + ' ' + esc(c) + '</div>' +
+      '<div class="sub" style="margin:4px 0 12px">' + rub(now) + ' за ' + MONTHS[+cur.slice(5) - 1] + (avg ? ' · в среднем ' + rub(avg) + '/мес' + (now > avg * 1.15 ? ' — <b style="color:var(--red)">выше обычного</b>' : now < avg * .85 ? ' — <b style="color:var(--green)">ниже обычного</b>' : '') : '') + (lim ? ' · лимит ' + rub(lim) : '') + '</div>' +
+      bars + '<div class="got" style="margin-top:10px;max-height:34vh;overflow:auto">' + (L.length ? L.map(opRow).join('') : '<p class="hint">В этом месяце записей нет.</p>') + '</div>' +
+      '<button class="link" id="cslim" style="margin-top:12px">' + (lim ? '✏️ Изменить лимит' : '＋ Поставить лимит') + '</button>');
+    sh.querySelector('#cslim').onclick = () => { closeAny(); setTimeout(() => limSheet(c, lim || ''), 270); };
   }
 
   function pl(n, a, b, c) { n = Math.abs(n) % 100; const k = n % 10; return n > 10 && n < 20 ? c : k > 1 && k < 5 ? b : k === 1 ? a : c; }
@@ -409,7 +518,7 @@
     sh.innerHTML = '<div class="grab"></div>' +
       (F.edit ? '<div class="lbl2" style="margin-top:0;text-align:center">Исправить запись</div>' : '<div class="seg"><button class="e' + (F.t === 'e' ? ' on' : '') + '" data-t="e">Расход</button><button class="i' + (F.t === 'i' ? ' on' : '') + '" data-t="i">Доход</button>' +
         (D.cats && D.cats.s && D.cats.s.length ? '<button class="i' + (F.t === 's' ? ' on' : '') + '" data-t="s">Копилка</button>' : '') + '</div>') +
-      (F.edit || F.t === 's' ? '' : '<div class="ways"><button id="wr">🧾 Чек или скрин</button><button id="wv">🎙 Голосом</button></div>') +
+      (F.edit || F.t === 's' ? '' : '<div class="ways"><button id="wr">🧾 Чек, скрин, выписка</button><button id="wv">🎙 Голосом</button></div>') +
       '<div class="amt"><input id="amt" inputmode="decimal" placeholder="0" value="' + esc(F.a) + '" autocomplete="off"></div>' +
       '<div class="row" style="justify-content:center">' + CUR.map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div class="lbl2">Категория</div><div class="cats">' + shown.map(c => '<button class="cat' + (F.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') +
@@ -700,43 +809,58 @@
   // ===== чек / скрин банка из приложения =====
   function pickReceipt() {
     haptic();
-    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf,.pdf,.csv,text/csv'; inp.style.display = 'none';
     inp.onchange = () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) sendReceipt(f); };
     document.body.appendChild(inp); inp.click();
   }
   function sendReceipt(file) {
-    if (DEMO) { closeSheet(); return showGot({ got: [{ a: 1840, cu: 'RUB', c: 'Продукты', m: 'Пятёрочка', t: 'e' }], demo: true }); }
+    const isImg = /^image\//.test(file.type) || /\.(jpe?g|png|webp|heic)$/i.test(file.name || '');
+    if (DEMO) { closeSheet(); return showGot(isImg ? { got: [{ a: 1840, cu: 'RUB', c: 'Продукты', m: 'Пятёрочка', t: 'e' }], demo: true }
+      : { stmt: 1, demo: true, got: [{ a: 1840, c: 'Продукты', m: 'Пятёрочка', t: 'e' }, { a: 450, c: 'Такси', m: 'Яндекс Go', t: 'e' }, { a: 105000, c: 'Зарплата', m: 'Аванс', t: 'i' }] }); }
     closeSheet();
+    if (!isImg) {   // выписка PDF / CSV — отправляем как есть
+      if (file.size > 6e6) return toast('Файл больше 6 МБ — выгрузи выписку за месяц', true);
+      const fr2 = new FileReader();
+      fr2.onload = () => {
+        const mime = /\.csv$/i.test(file.name || '') || /csv/.test(file.type) ? 'text/csv' : 'application/pdf';
+        postFile('data:' + mime + ';base64,' + String(fr2.result).split(',')[1], '📄', 'Разбираю выписку…', 'Обычно до минуты');
+      };
+      fr2.readAsDataURL(file); return;
+    }
     const fr = new FileReader();
     fr.onload = () => {
       const img = new Image();
       img.onload = () => {
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
         c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        const data = c.toDataURL('image/jpeg', .85);
-        const ld = miniSheet('<div class="center" style="padding:24px 0"><div class="emoji">🔍</div><h2 style="margin:8px 0">Распознаю…</h2><p class="hint">Обычно 5–15 секунд</p></div>');
-        fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + 'api=rcpt', { method: 'POST', body: JSON.stringify({ init: tg.initData, img: data }) })
-          .then(r => r.json()).then(j => {
-            if (!j.ok) {
-              closeAny();
-              if (j.err === 'limit') return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D && D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } });
-              try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
-              return toast(j.err === 'nothing' ? 'Не нашёл сумм на фото — попробуй чётче' : j.err === 'dup' ? 'Всё с этой картинки уже есть в таблице' : j.err === 'off' ? 'Распознавание пока выключено' : 'Не получилось — попробуй ещё раз', true);
-            }
-            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-            closeAny(); render(j); setTimeout(() => showGot(j), 280);
-          }).catch(() => { closeAny(); toast('Нет связи — попробуй ещё раз', true); });
+        postFile(c.toDataURL('image/jpeg', .85), '🔍', 'Распознаю…', 'Обычно 5–15 секунд');
       };
       img.onerror = () => toast('Не открылась картинка', true);
       img.src = fr.result;
     };
     fr.readAsDataURL(file);
   }
+  function postFile(data, emo, title, sub) {
+        miniSheet('<div class="center" style="padding:24px 0"><div class="emoji">' + emo + '</div><h2 style="margin:8px 0">' + title + '</h2><p class="hint">' + sub + '</p></div>');
+        fetch(API + (API.indexOf('?') >= 0 ? '&' : '?') + 'api=rcpt', { method: 'POST', body: JSON.stringify({ init: tg.initData, img: data }) })
+          .then(r => r.json()).then(j => {
+            if (!j.ok) {
+              closeAny();
+              if (j.err === 'limit') return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D && D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } });
+              try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+              return toast(j.err === 'nothing' ? 'Не нашёл сумм на фото — попробуй чётче' : j.err === 'dup' ? 'Всё из этого файла уже есть в таблице' : j.err === 'off' ? 'Распознавание пока выключено' : 'Не получилось — попробуй ещё раз', true);
+            }
+            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+            closeAny(); render(j); setTimeout(() => showGot(j), 280);
+          }).catch(e => { closeAny(); toast(netErr(e), true); });
+  }
   function showGot(j) {
-    const G = j.got || [];
-    const sh = miniSheet('<div style="font-size:18px;font-weight:750;margin-bottom:8px">✅ Записал ' + G.length + ' ' + pl(G.length, 'операцию', 'операции', 'операций') + '</div><div class="got">' +
-      G.map(g => '<div class="r"><div>' + (ICON[g.c] || (g.t === 'i' ? '💰' : '🧾')) + ' ' + esc(g.m || g.c || 'Без категории') + '<small>' + esc(g.c || 'Без категории') + '</small></div><b class="num" style="color:' + (g.t === 'i' ? 'var(--green)' : 'var(--beige)') + '">' + (g.t === 'i' ? '+' : '−') + rub(g.a) + (g.cu && g.cu !== 'RUB' ? ' ' + (SYM[g.cu] || g.cu) : '') + '</b></div>').join('') + '</div>' +
+    const G = j.got || [], more = G.length > 8 ? G.length - 8 : 0;
+    const sh = miniSheet('<div style="font-size:18px;font-weight:750;margin-bottom:8px">✅ ' + (j.stmt ? 'Внёс из выписки ' : 'Записал ') + G.length + ' ' + pl(G.length, 'операцию', 'операции', 'операций') + '</div><div class="got">' +
+      G.slice(0, 8).map(g => '<div class="r"><div>' + (ICON[g.c] || (g.t === 'i' ? '💰' : '🧾')) + ' ' + esc(g.m || g.c || 'Без категории') + '<small>' + esc(g.c || 'Без категории') + '</small></div><b class="num" style="color:' + (g.t === 'i' ? 'var(--green)' : 'var(--beige)') + '">' + (g.t === 'i' ? '+' : '−') + rub(g.a) + (g.cu && g.cu !== 'RUB' ? ' ' + (SYM[g.cu] || g.cu) : '') + '</b></div>').join('') + '</div>' +
+      (more ? '<p class="hint" style="margin:0 0 6px">…и ещё ' + more + '</p>' : '') +
       (j.skipped ? '<p class="hint" style="margin:0 0 10px">Ещё ' + j.skipped + ' уже были в таблице — пропустил.</p>' : '') +
+      (j.cut ? '<p class="hint" style="margin:0 0 10px;color:var(--red)">' + j.cut + ' не поместились в бесплатные записи.</p>' : '') +
       '<div class="actions"><button id="gok" style="text-align:center;background:var(--gold);color:#17130C;border-color:var(--gold)">Отлично</button><button id="gun" class="red" style="text-align:center">↩️ Отменить</button></div>');
     sh.querySelector('#gok').onclick = closeAny;
     sh.querySelector('#gun').onclick = () => { closeAny(); if (j.demo) return toast('Демо'); api({ api: 'undo' }).then(r => { if (!r.ok) return toast('Не получилось отменить', true); toast('Отменил'); render(r); }).catch(() => toast('Нет связи', true)); };
@@ -814,9 +938,10 @@
       for (let d = 1; d <= days; d++) { const n = Math.random() < .3 ? 0 : 1 + Math.floor(Math.random() * 3); for (let j = 0; j < n; j++) { const e = pick(E); ops.push({ d: key(d), t: 'e', c: e[0], m: e[1], a: Math.round(e[2] + Math.random() * (e[3] - e[2])) }); } }
     }
     ops.sort((a, b) => a.d < b.d ? -1 : 1);
-    ops.forEach((o, i) => { o.r = i + 2; o.o = o.a; o.cu = 'RUB'; });
+    ops.forEach((o, i) => { o.r = i + 2; o.o = o.a; o.cu = 'RUB'; o.w = i % 3 ? 'Аня' : 'Саша'; });
     return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
       cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
+      fam: { names: ['Аня', 'Саша'], owner: true, free: 1, link: 'https://t.me/planostudio_bot?start=fam_1' },
       goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }],
       plan: { 'Продукты': 22000, 'Кафе и рестораны': 8000, 'Такси': 5000, 'Доставка еды': 6000, 'Развлечения': 5000, 'Аренда и ипотека': 45000 } };
   }
