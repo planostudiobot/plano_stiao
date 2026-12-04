@@ -148,6 +148,11 @@
   .mbars .mb { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
   .mbars .col { width: 100%; border-radius: 7px 7px 3px 3px; background: #3A3226; } .mbars .col.on { background: var(--gold); }
   .mbars .v { font-size: 10px; color: var(--muted); } .mbars .l { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .chk.pend { opacity: .55; } .chk.pend .rt { font-style: italic; }
+  .freq { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; } .freq::-webkit-scrollbar { display: none; }
+  .freq button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card2); color: var(--muted); border-radius: 99px; padding: 7px 12px; font-weight: 700; font-size: 13px; }
+  .freq button.on { background: rgba(216,185,138,.14); border-color: #4A3D27; color: var(--gold); }
+  .chk .del[data-hed] { font-size: 20px; font-weight: 800; color: var(--muted); }
   .ways { display: flex; gap: 8px; margin: 12px 0 4px; }
   .ways button { flex: 1; border: 1px solid #3A3226; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px 6px; font-weight: 750; font-size: 14px; }
   .got { margin: 4px 0 12px; } .got .r { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; } .got .r:first-child { border-top: 0; }
@@ -324,18 +329,27 @@
 
     h += compareCard(S, isCur, passed) + famCard(S);
 
-    // budget
-    const plan = D.plan || {}, pk = Object.keys(plan);
+    // budget: общий бюджет месяца + лимиты по категориям — в одной карточке
+    const plan = D.plan || {}, pk = Object.keys(plan), mb = D.mbud || 0;
+    h += '<div class="card"><h3>Бюджет на месяц <button class="link" id="budedit">' + (mb ? '✏️ изменить' : '＋ задать') + '</button></h3>';
+    if (mb) {
+      const pc = S.e / mb, col = pc > 1 ? 'var(--red)' : pc > .85 ? 'var(--yellow)' : 'var(--green)', rest = mb - S.e;
+      h += '<div class="t num" style="display:flex;justify-content:space-between;font-weight:750;font-size:15px"><span>Потрачено ' + rub(S.e) + '</span><span>из ' + rub(mb) + '</span></div>' +
+        '<div class="track" style="height:12px;margin:8px 0 6px"><div class="fill" style="width:' + Math.min(100, pc * 100) + '%;background:' + col + '"></div></div>' +
+        '<div class="sub">' + (rest >= 0 ? 'Осталось ' + rub(rest) + (isCur ? ' на ' + (dim - passed + 1) + ' ' + pl(dim - passed + 1, 'день', 'дня', 'дней') : '') : '<b style="color:var(--red)">Перерасход ' + rub(-rest) + '</b>') + '</div>';
+    } else h += '<p class="hint" style="margin:0">Задай, сколько готов потратить за месяц всего, — буду показывать остаток и сколько можно тратить в день.</p>';
+    // лимиты по категориям
+    h += '<div class="lbl2" style="display:flex;justify-content:space-between;align-items:center;margin-top:18px"><span>Лимиты по категориям</span><button class="link" id="limedit">＋ категория</button></div>';
     if (pk.length) {
       const rows = pk.map(c => ({ c: c, f: S.cat[c] || 0, p: plan[c] })).sort((a, b) => b.f / b.p - a.f / a.p).slice(0, 8);
-      const tp = pk.reduce((t, c) => t + plan[c], 0), tf = pk.reduce((t, c) => t + (S.cat[c] || 0), 0);
-      h += '<div class="card"><h3>Бюджет <button class="link" id="limedit">＋ лимит</button></h3><div class="sub num" style="margin:-6px 0 4px">' + rub(tf) + ' из ' + rub(tp) + '</div>' + rows.map(r => {
+      h += rows.map(r => {
         const pc = r.f / r.p, col = pc > 1 ? 'var(--red)' : pc > .85 ? 'var(--yellow)' : 'var(--green)';
         return '<div class="bar" data-lim="' + esc(r.c) + '" data-v="' + r.p + '"><div class="t"><span>' + (ICON[r.c] || '•') + ' ' + esc(r.c) + '</span><span class="num">' + rub(r.f) + ' / ' + short(r.p) + (pc > 1 ? ' 🚨' : '') + '</span></div><div class="track"><div class="fill" style="width:' + Math.min(100, pc * 100) + '%;background:' + col + '"></div></div></div>';
-      }).join('') + '</div>';
-    } else {
-      h += '<div class="card"><h3>Бюджет <button class="link" id="limedit">＋ лимит</button></h3><p class="hint" style="margin:0">Поставь лимит на категорию — и тут появятся полоски «потрачено / лимит» с предупреждением о перерасходе.</p></div>';
-    }
+      }).join('');
+      const ls = pk.reduce((t, c) => t + plan[c], 0);
+      if (mb && ls > mb) h += '<div class="sub" style="color:var(--yellow);margin-top:8px">Лимиты по категориям (' + rub(ls) + ') больше общего бюджета — проверь цифры.</div>';
+    } else h += '<p class="hint" style="margin:4px 0 0">Хочешь держать в узде отдельные траты — кафе, такси, доставку? Поставь на них лимит, и я предупрежу о перерасходе 🚨</p>';
+    h += '</div>';
 
     // charts: days / months
     h += '<div class="card"><div class="tabs"><button data-ch="days" class="' + (chart === 'days' ? 'on' : '') + '">По дням</button><button data-ch="year" class="' + (chart === 'year' ? 'on' : '') + '">По месяцам</button></div>' +
@@ -353,7 +367,7 @@
       const pc = g.target ? Math.min(1, g.saved / g.target) : 0;
       return '<div class="goal" data-goal="' + esc(g.n) + '"><div class="t"><span>' + esc(g.n) + '</span><span class="num">' + rub(g.saved) + (g.target ? ' / ' + short(g.target) : '') + '</span></div>' +
         '<div class="track" style="margin-top:8px"><div class="fill" style="width:' + Math.round(pc * 100) + '%;background:var(--green)"></div></div>' +
-        '<div class="s">' + (g.target ? Math.round(pc * 100) + '%' + (g.until ? ' · до ' + esc(g.until) : '') + (g.month ? ' · откладывай ' + rub(g.month) + '/мес' : '') : 'Сумма цели не задана — нажми, чтобы указать') + '</div></div>'; }).join('') + '</div>';
+        '<div class="s">' + (g.target ? Math.round(pc * 100) + '%' + (g.until ? ' · до ' + esc(g.until) : '') + (g.month ? ' · откладывай ' + rub(g.month) + '/мес' : '') : '✨ Нажми — подскажу сумму по твоим тратам') + '</div></div>'; }).join('') + '</div>';
     if (homeSt === 'missed') h += '<div class="card home"><div class="ic">📲</div><div class="tx"><b>PLANO на экран телефона</b><span>Открывай дашборд одним касанием, без поиска чата</span></div><button id="home">Добавить</button></div>';
     // CTA
     if (!D.owned) h += '<button class="link" id="buy" style="display:block;margin:6px auto 0;color:var(--muted);font-weight:600">📊 Мои данные в Google-таблице →</button>';
@@ -364,6 +378,7 @@
     $app.querySelectorAll('.op[data-r]').forEach(el => el.onclick = () => opMenu(el.dataset));
     $app.querySelectorAll('[data-lim]').forEach(el => el.onclick = () => limSheet(el.dataset.lim, el.dataset.v));
     const le = document.getElementById('limedit'); if (le) le.onclick = () => limSheet('', '');
+    const be = document.getElementById('budedit'); if (be) be.onclick = budSheet;
     $app.querySelectorAll('[data-goal]').forEach(el => el.onclick = () => goalSheet(el.dataset.goal));
     const sb = document.getElementById('story'); if (sb) sb.onclick = () => story(S, y, m);
     const hb = document.getElementById('home'); if (hb) hb.onclick = () => { haptic(); try { tg.addToHomeScreen(); } catch (e) {} };
@@ -372,7 +387,7 @@
     $app.querySelectorAll('.lg').forEach(b => b.onclick = () => { const c = b.querySelector('span').textContent; if (c !== 'Остальное') return catSheet(c); const i = +b.dataset.i; hl = hl === i ? null : i; haptic(); draw(months); });
     $app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => catSheet(b.dataset.cat));
     $app.querySelectorAll('[data-day]').forEach(b => b.onclick = () => daySheet(b.dataset.day));
-    const tl = document.getElementById('tdlim'); if (tl) tl.onclick = () => limSheet('', '');
+    const tl = document.getElementById('tdlim'); if (tl) tl.onclick = budSheet;
     const fi = document.getElementById('faminv'); if (fi) fi.onclick = famInvite;
     const buy = document.getElementById('buy');
     if (buy) buy.onclick = () => { haptic(); const u = 'https://t.me/' + (D.bot || 'planostudio_bot') + '?start=buy'; if (tg) { tg.openTelegramLink(u); tg.close(); } else location.href = u; };
@@ -381,23 +396,57 @@
   // ===== «Можно тратить сегодня» и прогноз =====
   const FIXED = ['Аренда и ипотека', 'Коммунальные услуги', 'Связь и интернет', 'Подписки', 'Налоги и комиссии', 'Образование', 'Кредиты'];
   function todayCard(S, dim, passed, tdSum) {
-    const plan = D.plan || {}, tp = Object.keys(plan).reduce((t, c) => t + plan[c], 0);
+    const plan = D.plan || {}, tp = D.mbud || Object.keys(plan).reduce((t, c) => t + plan[c], 0);
     const recDays = new Set(D.ops.map(o => o.d)).size;
-    let h = '<div class="card"><h3>Сегодня</h3>';
+    let h = '<div class="card"><h3>Сегодня' + (tp > 0 ? ' <button class="link" id="tdlim">бюджет ' + short(tp) + ' ✏️</button>' : '') + '</h3>';
     if (tp > 0) {
       const before = S.e - tdSum, daysLeft = dim - passed + 1, perDay = (tp - before) / daysLeft, can = perDay - tdSum;
-      h += '<div class="lbl2" style="margin-top:0">Можно тратить сегодня</div><div class="big num" style="font-size:34px;color:' + (can >= 0 ? 'var(--green)' : 'var(--red)') + '">' + (can >= 0 ? rub(can) : '−' + rub(-can)) + '</div>' +
-        '<div class="sub">' + (perDay > 0 ? 'чтобы уложиться в бюджет ' + rub(tp) + ': до ' + rub(perDay) + ' в день' : 'бюджет месяца уже исчерпан — сегодня лучше без лишних трат') + (tdSum ? ' · сегодня уже ' + rub(tdSum) : '') + '</div>';
-    } else h += '<p class="hint" style="margin:0 0 8px">Поставь лимиты — и я каждый день буду показывать, сколько можно тратить, чтобы уложиться в месяц.</p><button class="link" id="tdlim">＋ Поставить лимиты</button>';
+      if (perDay <= 0) h += '<div class="lbl2" style="margin-top:0">Бюджет месяца исчерпан</div><div class="big num" style="font-size:34px;color:var(--red)">−' + rub(before + tdSum - tp) + '</div><div class="sub">перерасход за месяц · бюджет ' + rub(tp) + '. Сегодня лучше без лишних трат.</div>';
+      else if (can >= 0) h += '<div class="lbl2" style="margin-top:0">Можно тратить сегодня</div><div class="big num" style="font-size:34px;color:var(--green)">' + rub(can) + '</div>' +
+        '<div class="sub">норма ' + rub(perDay) + ' в день, чтобы уложиться в ' + rub(tp) + (tdSum ? ' · сегодня уже ' + rub(tdSum) : '') + '</div>';
+      else h += '<div class="lbl2" style="margin-top:0">Сегодня перерасход</div><div class="big num" style="font-size:34px;color:var(--red)">−' + rub(-can) + '</div>' +
+        '<div class="sub">потрачено ' + rub(tdSum) + ' при норме ' + rub(perDay) + ' в день. Завтра норма станет меньше.</div>';
+    } else h += '<p class="hint" style="margin:0 0 8px">Задай бюджет на месяц — и я каждый день буду показывать, сколько можно тратить, чтобы уложиться.</p><button class="link" id="tdlim">＋ Задать бюджет на месяц</button>';
     // прогноз — после 7 дней с записями
     if (recDays >= 7 && passed >= 3) {
       let fix = 0, vr = 0; S.ops.filter(o => o.t === 'e').forEach(o => { if (FIXED.indexOf(o.c) >= 0) fix += o.a; else vr += o.a; });
       const fc = fix + vr / passed * dim, diff = tp ? fc - tp : 0;
       h += '<div class="lbl2">Прогноз на конец месяца</div><div class="num" style="font-size:22px;font-weight:800">' + rub(fc) + '</div>' +
-        (tp ? '<div class="sub" style="color:' + (diff > 0 ? 'var(--red)' : 'var(--green)') + '">' + (diff > 0 ? 'на ' + rub(diff) + ' больше лимита — притормози' : 'на ' + rub(-diff) + ' меньше лимита ✓') + '</div>'
+        (tp ? '<div class="sub" style="color:' + (diff > 0 ? 'var(--red)' : 'var(--green)') + '">' + (diff > 0 ? 'на ' + rub(diff) + ' больше бюджета — притормози' : 'на ' + rub(-diff) + ' меньше бюджета ✓') + '</div>'
             : '<div class="sub">при таком темпе трат</div>');
     } else h += '<div class="sub" style="margin-top:12px">📈 Прогноз на конец месяца появится после 7 дней записей' + (recDays ? ' — осталось ' + (7 - recDays) : '') + '.</div>';
     return h + '</div>';
+  }
+
+  // ===== общий бюджет на месяц =====
+  function budSheet() {
+    haptic();
+    // подсказки: средние траты за прошлые полные месяцы и сумма лимитов по категориям
+    const months = [...new Set(D.ops.map(o => ym(o.d)))].filter(mo => mo < cur).slice(-3);
+    const avg = months.length ? months.map(mo => sums(mo).e).reduce((a, b) => a + b, 0) / months.length : 0;
+    const plan = D.plan || {}, lsum = Object.keys(plan).reduce((t, c) => t + plan[c], 0);
+    const sug = [...new Set([avg && Math.round(avg * .9 / 1000) * 1000, avg && Math.round(avg / 1000) * 1000, lsum].filter(v => v > 0))];
+    const B = { v: D.mbud ? String(D.mbud) : '' };
+    const save = (val) => {
+      const v = val !== undefined ? val : +B.v; if (val === undefined && !(v > 0)) return toast('Введи сумму', true);
+      if (DEMO) { D.mbud = v; closeAny(); return render(D); }
+      try { tg.MainButton.showProgress(); } catch (e) {}
+      api({ api: 'mbud', v: String(v), fast: 1 }).then(j => { if (!j.ok) return toast('Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+        D.mbud = v; closeAny(); toast(v ? '✓ Бюджет на месяц: ' + rub(v) : 'Бюджет убран'); render(D); refresh(); }).catch(e => toast(netErr(e), true));
+    };
+    const drawB = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">💰 Бюджет на месяц</div><div class="hint" style="margin-top:4px">Сколько готов потратить за месяц всего — без разбивки по категориям.</div>' +
+        '<div class="amt"><input id="bv" inputmode="numeric" placeholder="0" value="' + esc(B.v) + '"></div><div class="hint" style="text-align:center">₽ в месяц</div>' +
+        (sug.length ? '<div class="cats" style="justify-content:center;margin-top:10px">' + sug.map(v => '<button class="cat" data-sv="' + v + '">' + rub(v) + (v === lsum ? ' · по лимитам' : v === Math.round(avg / 1000) * 1000 ? ' · как обычно' : ' · −10%') + '</button>').join('') + '</div>' : '') +
+        (D.mbud ? '<button class="link" id="brm" style="color:var(--red);margin-top:14px">Убрать бюджет</button>' : '') +
+        (tg ? '' : '<button class="btn" id="bsv" style="margin-top:14px">Сохранить</button>');
+      sh.querySelector('#bv').oninput = e => { B.v = e.target.value.replace(/\D/g, ''); e.target.value = B.v; };
+      sh.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { B.v = b.dataset.sv; haptic(); drawB(); });
+      const rm = sh.querySelector('#brm'); if (rm) rm.onclick = () => save(0);
+      const b = sh.querySelector('#bsv'); if (b) b.onclick = () => save();
+    };
+    miniSheet('', () => save(), 'Сохранить бюджет'); drawB();
   }
 
   // ===== месяц к месяцу =====
@@ -634,7 +683,8 @@
   function goalSheet(name) {
     haptic();
     const g = (D.goals || []).filter(x => x.n === name)[0]; if (!g) return;
-    const Gs = { mode: 'add', v: '', nn: g.n, tg: g.target ? String(Math.round(g.target)) : '', dt: g.untilIso || '' };
+    const SG = goalSuggest(g.n);
+    const Gs = { mode: g.target ? 'add' : 'set', v: '', nn: g.n, tg: g.target ? String(Math.round(g.target)) : '', dt: g.untilIso || (g.target ? '' : SG.dt) };
     const errTxt = j => j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'exists' ? 'Такое название уже есть' : 'Не получилось' + (j.msg ? ': ' + j.msg : '');
     const done = (j, txt) => { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} closeAny(); toast(txt); if (j.fast) { render(D); refresh(); } else render(j); };
     const save = () => {
@@ -660,7 +710,8 @@
         (Gs.mode === 'add'
           ? '<div class="amt"><input id="gv" inputmode="numeric" placeholder="0" value="' + esc(Gs.v) + '"></div><div class="hint" style="text-align:center">Сколько кладёшь сейчас, ₽</div>'
           : '<div class="lbl2">Название</div><input class="note" id="gn" maxlength="40" value="' + esc(Gs.nn) + '" style="margin-top:0">' +
-            '<div class="lbl2">Нужно собрать, ₽</div><input class="note" id="gt" inputmode="numeric" placeholder="например 150000" value="' + esc(Gs.tg) + '" style="margin-top:0">' +
+            '<div class="lbl2">Нужно собрать, ₽</div><input class="note" id="gt" inputmode="numeric" placeholder="сумма цели" value="' + esc(Gs.tg) + '" style="margin-top:0">' +
+            (SG.list.length ? '<div class="cats" style="margin-top:8px">' + SG.list.map(x => '<button class="cat' + (Gs.tg == x.v ? ' on' : '') + '" data-tg="' + x.v + '">' + rub(x.v) + ' · ' + x.t + '</button>').join('') + '</div>' : '') +
             '<div class="lbl2">К какой дате</div><input class="note" id="gd" type="date" value="' + esc(Gs.dt) + '" style="margin-top:0;color-scheme:dark">' +
             '<button class="link" id="grm" style="color:var(--red);margin-top:14px">🗑 Убрать цель</button>') +
         (tg ? '' : '<button class="btn" id="gsv" style="margin-top:14px">' + (Gs.mode === 'add' ? 'Пополнить' : 'Сохранить') + '</button>');
@@ -668,6 +719,7 @@
       if (q('#gv')) q('#gv').oninput = e => { Gs.v = e.target.value.replace(/\D/g, ''); e.target.value = Gs.v; };
       if (q('#gn')) q('#gn').oninput = e => { Gs.nn = e.target.value; };
       if (q('#gt')) q('#gt').oninput = e => { Gs.tg = e.target.value.replace(/\D/g, ''); e.target.value = Gs.tg; };
+      sh.querySelectorAll('[data-tg]').forEach(b => b.onclick = () => { Gs.tg = b.dataset.tg; haptic(); drawG(); });
       if (q('#gd')) q('#gd').onchange = e => { Gs.dt = e.target.value; };
       if (q('#grm')) q('#grm').onclick = () => {
         const go = () => { if (DEMO) { closeAny(); return toast('Демо'); } api({ api: 'goal', n: g.n, rm: 1 }).then(j => { if (!j.ok) return toast(errTxt(j), true); done(j, 'Цель убрана'); }).catch(() => toast('Нет связи', true)); };
@@ -676,7 +728,22 @@
       sh.querySelectorAll('[data-gm]').forEach(b => b.onclick = () => { Gs.mode = b.dataset.gm; haptic(); drawG(); try { tg.MainButton.setParams({ text: Gs.mode === 'add' ? 'Пополнить' : 'Сохранить' }); } catch (e) {} });
       const b = q('#gsv'); if (b) b.onclick = save;
     };
-    miniSheet('', save, 'Пополнить'); drawG();
+    miniSheet('', save, Gs.mode === 'add' ? 'Пополнить' : 'Сохранить'); drawG();
+  }
+  // подсказка суммы цели от реальных трат человека: средние траты в месяц (прошлые месяцы или темп текущего)
+  function goalSuggest(name) {
+    const today = D.today || new Date().toISOString().slice(0, 10), cm = ym(today);
+    const past = [...new Set(D.ops.map(o => ym(o.d)))].filter(mo => mo < cm).slice(-3);
+    let avg = past.length ? past.map(mo => sums(mo).e).reduce((a, b) => a + b, 0) / past.length : 0;
+    if (!avg) { const S = sums(cm), dd = Math.max(1, +today.slice(8, 10)); avg = S.e / dd * 30; }
+    const r = v => v >= 50000 ? Math.round(v / 10000) * 10000 : Math.round(v / 1000) * 1000;
+    const n = name.toLowerCase(), add = (mo) => { const d = new Date(today); d.setMonth(d.getMonth() + mo); return d.toISOString().slice(0, 10); };
+    if (!(avg > 0)) return { list: [], dt: add(6) };
+    const L = /подуш|резерв|запас/.test(n) ? [[1, '1 месяц жизни'], [3, '3 месяца — рекомендуют'], [6, '6 месяцев']]
+      : /отпуск|путеш|поездк/.test(n) ? [[.5, 'короткая поездка'], [1, 'неделя отдыха'], [2, 'большой отпуск']]
+      : /инвест/.test(n) ? [[.1, '10% в месяц × 1'], [1.2, '10% трат за год'], [3, 'стартовый капитал']]
+      : [[.3, 'небольшая'], [1, 'месяц трат'], [3, 'крупная']];
+    return { list: L.map(x => ({ v: r(avg * x[0]), t: x[1] })).filter(x => x.v > 0), dt: add(/подуш/.test(n) ? 12 : 6) };
   }
 
   // ===== «Итоги месяца» картинкой =====
@@ -719,12 +786,35 @@
     document.body.appendChild(t); document.body.classList.add('tabs-on');
     t.querySelectorAll('button').forEach(b => b.onclick = () => { if (TAB === b.dataset.tab) return; TAB = b.dataset.tab; haptic(); window.scrollTo(0, 0); render(D); });
   }
+  // частота привычек
+  const PWS = [[7, 'Каждый день'], [5, '5×/нед'], [3, '3×/нед'], [2, '2×/нед'], [1, '1×/нед']];
+  let HPW = 7, HBUSY = null;
+  function habRt(x) {
+    const pw = x.pw || 7;
+    if (pw < 7) return (x.wk >= pw ? '✅ ' : '') + (x.wk || 0) + '/' + pw + ' на неделе';
+    return (x.streak > 1 ? '🔥' + x.streak + ' · ' : '') + x.count + (x.goal ? '/' + x.goal : '');
+  }
+  function habEdit(x, act, ask, H) {
+    haptic(); let pw = x.pw || 7;
+    const save = () => { closeAny(); act({ api: 'hgoal', i: x.i, n: x.n, pw: pw }, () => { x.pw = pw; }); toast('✓ ' + x.n + ': ' + PWS.filter(p => p[0] === pw)[0][1].toLowerCase()); };
+    const drawE = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">' + esc(x.n) + '</div><div class="hint" style="margin-top:4px">Как часто? Для тренировок обычно 3 раза в неделю — и это тоже серия.</div>' +
+        '<div class="freq" style="margin-top:14px">' + PWS.map(p => '<button class="' + (pw === p[0] ? 'on' : '') + '" data-epw="' + p[0] + '">' + p[1] + '</button>').join('') + '</div>' +
+        '<button class="link" id="hrm" style="color:var(--red);margin-top:18px">🗑 Удалить привычку</button>' + (tg ? '' : '<button class="btn" id="hsv" style="margin-top:14px">Сохранить</button>');
+      sh.querySelectorAll('[data-epw]').forEach(b => b.onclick = () => { pw = +b.dataset.epw; haptic(); drawE(); });
+      sh.querySelector('#hrm').onclick = () => { closeAny(); ask('Удалить привычку «' + x.n + '»? Отметки за месяц тоже сотрутся.', () => act({ api: 'hdel', i: x.i, n: x.n }, () => { PL.habits = H.filter(z => z !== x); })); };
+      const b = sh.querySelector('#hsv'); if (b) b.onclick = save;
+    };
+    miniSheet('', save, 'Сохранить'); drawE();
+  }
+
   function drawPlan() {
     const f = document.getElementById('fab'); if (f) f.style.display = 'none';
     if (!PL) {
       $app.innerHTML = '<div class="sk" style="height:22px;width:40%;margin:8px 0 16px"></div><div class="sk" style="height:220px;margin-bottom:12px"></div><div class="sk" style="height:220px"></div>';
       if (DEMO) { PL = { ok: true, tstreak: 2, tasks: [{ id: 'a', t: 'Сдать отчёт', top: true, done: true }, { id: 'b', t: 'Позвонить маме', top: true, done: false }, { id: 'c', t: 'Купить корм коту', top: false, done: false }],
-        habits: [{ i: 0, n: 'Вода 2 литра', done: true, streak: 4, count: 12, goal: 30 }, { i: 1, n: 'Зарядка', done: false, streak: 0, count: 7, goal: 30 }], sugg: ['Чтение 20 минут', 'Без сахара', '10 000 шагов'] }; return drawPlan(); }
+        habits: [{ i: 0, n: 'Вода 2 литра', done: true, streak: 4, count: 12, goal: 30, pw: 7, wk: 4 }, { i: 1, n: 'Тренировка', done: false, streak: 0, count: 5, goal: 13, pw: 3, wk: 1 }], sugg: ['Чтение 20 минут', 'Без сахара', '10 000 шагов'] }; return drawPlan(); }
       api({ api: 'plan' }).then(j => { if (!j.ok) return toast('Не получилось загрузить', true); PL = j; if (TAB === 'plan') drawPlan(); }).catch(() => toast('Нет связи', true));
       return;
     }
@@ -736,26 +826,35 @@
         : '<p class="hint" style="margin:4px 0">Пока пусто. Запиши 3 главных дела — незакрытое само перенесётся на завтра.</p>') +
       '<div class="addrow"><input id="tin" placeholder="Новое дело…" maxlength="120"><button id="tadd">＋</button></div></div>';
     h += '<div class="card"><h3>✅ Привычки <small>' + (H.length ? H.filter(x => x.done).length + ' из ' + H.length + ' сегодня' : '') + '</small></h3>' +
-      (H.length ? H.map(x => '<div class="chk' + (x.done ? ' on' : '') + '" data-hb="' + x.i + '"><div class="bx">' + (x.done ? '✓' : '') + '</div><div class="nm">' + esc(x.n) + '</div><div class="rt">' + (x.streak > 1 ? '🔥' + x.streak + ' · ' : '') + x.count + (x.goal ? '/' + x.goal : '') + '</div><button class="del" data-hdel="' + x.i + '" aria-label="Удалить">🗑</button></div>').join('')
-        : '<p class="hint" style="margin:4px 0 10px">Выбери привычку — отмечать будешь одним касанием:</p><div class="cats">' + (PL.sugg || []).map(n => '<button class="cat" data-hs="' + esc(n) + '">＋ ' + esc(n) + '</button>').join('') + '</div>') +
-      '<div class="addrow"><input id="hin" placeholder="Своя привычка…" maxlength="40"><button id="hadd">＋</button></div></div>';
+      (H.length ? H.map(x => '<div class="chk' + (x.done ? ' on' : '') + (x.pend ? ' pend' : '') + '"' + (x.pend ? '' : ' data-hb="' + x.i + '"') + '><div class="bx">' + (x.done ? '✓' : '') + '</div><div class="nm">' + esc(x.n) + '</div><div class="rt">' + (x.pend ? 'добавляю…' : habRt(x)) + '</div>' + (x.pend ? '' : '<button class="del" data-hed="' + x.i + '" aria-label="Настроить">⋯</button>') + '</div>').join('')
+        : '<p class="hint" style="margin:4px 0 10px">Выбери привычку — отмечать будешь одним касанием:</p><div class="cats">' + (PL.sugg || []).map(n => '<button class="cat"' + (HBUSY ? ' disabled style="opacity:.4"' : '') + ' data-hs="' + esc(n) + '">＋ ' + esc(n) + '</button>').join('') + '</div>') +
+      '<div class="addrow"><input id="hin" placeholder="Своя привычка…" maxlength="40"><button id="hadd">＋</button></div>' +
+      '<div class="freq">' + PWS.map(p => '<button class="' + (HPW === p[0] ? 'on' : '') + '" data-pw="' + p[0] + '">' + p[1] + '</button>').join('') + '</div></div>';
     h += '<div class="foot">PLANO STUDIO</div>';
     $app.innerHTML = h;
-    const act = (p, optimistic) => { if (optimistic) optimistic(); drawPlan(); if (DEMO) return;
-      api(p).then(j => { if (!j.ok) { toast(j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'nohab' ? 'Сначала добавь привычку' : j.err === 'changed' ? 'Список изменился — обновил' : 'Не получилось' + (j.msg ? ': ' + j.msg : ''), true); PL = null; return drawPlan(); }
-        PL = j; if (TAB === 'plan') drawPlan(); }).catch(() => toast('Нет связи', true)); };
+    const act = (p, optimistic) => {
+      if (p.api === 'hadd') { if (HBUSY) return; HBUSY = p.n.toLowerCase(); }
+      if (optimistic) optimistic(); drawPlan(); if (DEMO) { HBUSY = null; return; }
+      api(p).then(j => { if (p.api === 'hadd') HBUSY = null;
+        if (j.ok && p.api === 'hadd' && !(j.habits || []).some(x => x.n.toLowerCase() === p.n.toLowerCase())) {
+          // таблица ещё не отдала новую привычку — держим её на экране и перепроверяем
+          j.habits = (j.habits || []).concat((PL.habits || []).filter(x => x.pend)); PL = j; drawPlan();
+          return setTimeout(() => api({ api: 'plan' }).then(k => { if (k.ok) { PL = k; if (TAB === 'plan') drawPlan(); } }).catch(() => {}), 2000);
+        }
+        if (!j.ok) { toast(j.err === 'limit' ? 'Бесплатные записи закончились' : j.err === 'nohab' ? 'Сначала добавь привычку' : j.err === 'changed' ? 'Список изменился — обновил' : 'Не получилось' + (j.msg ? ': ' + j.msg : ''), true); PL = null; return drawPlan(); }
+        PL = j; if (TAB === 'plan') drawPlan(); }).catch(e => { HBUSY = null; toast(netErr(e), true); }); };
     $app.querySelectorAll('[data-tk]').forEach(el => el.onclick = () => { const k = T.filter(z => z.id === el.dataset.tk)[0]; try { tg.HapticFeedback.impactOccurred(k.done ? 'light' : 'medium'); } catch (e) {}
       act({ api: 'ttog', id: k.id }, () => { k.done = !k.done; }); });
     $app.querySelectorAll('[data-hb]').forEach(el => el.onclick = () => { const x = H.filter(z => z.i === +el.dataset.hb)[0]; try { tg.HapticFeedback.impactOccurred(x.done ? 'light' : 'medium'); } catch (e) {}
-      act({ api: 'htog', i: x.i }, () => { x.done = !x.done; x.count += x.done ? 1 : -1; }); });
+      act({ api: 'htog', i: x.i }, () => { x.done = !x.done; x.count += x.done ? 1 : -1; x.wk = (x.wk || 0) + (x.done ? 1 : -1); }); });
     const ask = (q, fn) => { haptic(); if (tg && tg.showConfirm) try { return tg.showConfirm(q, ok => ok && fn()); } catch (e) {} if (confirm(q)) fn(); };
     $app.querySelectorAll('[data-tdel]').forEach(el => el.onclick = ev => { ev.stopPropagation(); const k = T.filter(z => z.id === el.dataset.tdel)[0];
       ask('Удалить дело «' + k.t + '»?', () => act({ api: 'tdel', id: k.id }, () => { PL.tasks = T.filter(z => z !== k); })); });
-    $app.querySelectorAll('[data-hdel]').forEach(el => el.onclick = ev => { ev.stopPropagation(); const x = H.filter(z => z.i === +el.dataset.hdel)[0];
-      ask('Удалить привычку «' + x.n + '»? Отметки за месяц тоже сотрутся.', () => act({ api: 'hdel', i: x.i, n: x.n }, () => { PL.habits = H.filter(z => z !== x); })); });
-    $app.querySelectorAll('[data-hs]').forEach(el => el.onclick = () => { haptic(); act({ api: 'hadd', n: el.dataset.hs }, () => { H.push({ i: 99, n: el.dataset.hs, done: false, streak: 0, count: 0, goal: 30 }); PL.habits = H; }); });
+    $app.querySelectorAll('[data-hed]').forEach(el => el.onclick = ev => { ev.stopPropagation(); habEdit(H.filter(z => z.i === +el.dataset.hed)[0], act, ask, H); });
+    $app.querySelectorAll('[data-pw]').forEach(el => el.onclick = () => { HPW = +el.dataset.pw; haptic(); $app.querySelectorAll('[data-pw]').forEach(b => b.classList.toggle('on', +b.dataset.pw === HPW)); });
+    $app.querySelectorAll('[data-hs]').forEach(el => el.onclick = () => { haptic(); if (H.some(x => x.n.toLowerCase() === el.dataset.hs.toLowerCase())) return; act({ api: 'hadd', n: el.dataset.hs, pw: HPW }, () => { H.push({ i: -1, pend: 1, n: el.dataset.hs, done: false, streak: 0, count: 0, goal: 30, pw: HPW, wk: 0 }); PL.habits = H; }); });
     const ta = () => { const v = document.getElementById('tin').value.trim(); if (!v) return; act({ api: 'tadd', t: v }, () => { T.push({ id: 'tmp' + Date.now(), t: v, top: T.filter(k => k.top && !k.done).length < 3, done: false }); }); };
-    const ha = () => { const v = document.getElementById('hin').value.trim(); if (!v) return; act({ api: 'hadd', n: v }, () => { H.push({ i: 99, n: v, done: false, streak: 0, count: 0, goal: 30 }); PL.habits = H; }); };
+    const ha = () => { const v = document.getElementById('hin').value.trim(); if (!v || H.some(x => x.n.toLowerCase() === v.toLowerCase())) return; act({ api: 'hadd', n: v, pw: HPW }, () => { H.push({ i: -1, pend: 1, n: v, done: false, streak: 0, count: 0, goal: 30, pw: HPW, wk: 0 }); PL.habits = H; }); };
     document.getElementById('tadd').onclick = ta; document.getElementById('tin').onkeydown = e => { if (e.key === 'Enter') ta(); };
     document.getElementById('hadd').onclick = ha; document.getElementById('hin').onkeydown = e => { if (e.key === 'Enter') ha(); };
   }
@@ -942,7 +1041,7 @@
     return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
       cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
       fam: { names: ['Аня', 'Саша'], owner: true, free: 1, link: 'https://t.me/planostudio_bot?start=fam_1' },
-      goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }],
+      goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }, { n: 'Крупная покупка', target: 0, saved: 0, until: '', month: 0 }],
       plan: { 'Продукты': 22000, 'Кафе и рестораны': 8000, 'Такси': 5000, 'Доставка еды': 6000, 'Развлечения': 5000, 'Аренда и ипотека': 45000 } };
   }
 
