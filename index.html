@@ -155,6 +155,10 @@
   .chk .del[data-hed] { font-size: 20px; font-weight: 800; color: var(--muted); }
   .gear { border: 1px solid var(--line); background: var(--card); border-radius: 14px; width: 44px; height: 44px; font-size: 20px; flex: 0 0 44px; align-self: flex-start; }
   .cats .cat[disabled] { opacity: .45; }
+  .acc { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); cursor: pointer; } .acc:first-of-type { border-top: 0; }
+  .acc .ai { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-weight: 800; color: #17130C; font-size: 17px; flex: 0 0 40px; }
+  .acc .mid { flex: 1; min-width: 0; } .acc .c { font-weight: 700; font-size: 15px; } .acc .m { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .acc .a { font-weight: 800; font-size: 16px; white-space: nowrap; } .acc .a.neg { color: var(--red); }
   .ways { display: flex; gap: 8px; margin: 12px 0 4px; }
   .ways button { flex: 1; border: 1px solid #3A3226; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px 6px; font-weight: 750; font-size: 14px; }
   .got { margin: 4px 0 12px; } .got .r { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; } .got .r:first-child { border-top: 0; }
@@ -320,6 +324,7 @@
       (S.e > 0 ? '<button class="story" id="story">📸 Итоги ' + MONTHS[m - 1].replace(/ь$/, 'я').replace(/й$/, 'я').replace(/т$/, 'та') + ' — картинкой для сторис</button>' : '') +
       '</div>';
 
+    h += accCard();
     // «Можно тратить сегодня» + прогноз (только текущий месяц)
     if (isCur) h += todayCard(S, dim, passed, tdSum);
 
@@ -365,7 +370,7 @@
     // ops
     const last = D.ops.filter(o => ym(o.d) === cur).slice(-12).reverse();
     if (last.length) h += '<div class="card ops"><h3>Последние записи <small>нажми — изменить</small></h3>' + last.map(o =>
-      '<div class="op" data-r="' + o.r + '" data-d="' + o.d + '" data-o="' + o.o + '" data-cu="' + o.cu + '" data-c="' + esc(o.c) + '" data-m="' + esc(o.m) + '" data-t="' + o.t + '" data-n="' + esc((o.m || o.c) + ' ' + (o.t === 'i' ? '+' : '−') + rub(o.a)) + '"><div class="ico">' + (o.t === 'i' ? '💰' : o.t === 's' ? '🎯' : (ICON[o.c] || '🧾')) + '</div><div class="mid"><div class="c">' + esc(o.m || o.c) + '</div><div class="m">' + esc(o.c) + (o.w && (D.fam || {}).names && D.fam.names.length ? ' · ' + esc(o.w) : '') + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</div></div>' +
+      '<div class="op" data-r="' + o.r + '" data-d="' + o.d + '" data-o="' + o.o + '" data-cu="' + o.cu + '" data-c="' + esc(o.c) + '" data-m="' + esc(o.m) + '" data-t="' + o.t + '" data-n="' + esc((o.m || o.c) + ' ' + (o.t === 'i' ? '+' : '−') + rub(o.a)) + '"><div class="ico">' + (o.t === 'i' ? '💰' : o.t === 's' ? '🎯' : o.t === 'x' ? '⇄' : (ICON[o.c] || '🧾')) + '</div><div class="mid"><div class="c">' + esc(o.m || o.c) + '</div><div class="m">' + esc(o.t === 'x' ? 'Перевод' : o.c) + (o.f && (D.accs || []).length ? ' · ' + esc(o.f) : '') + (o.w && (D.fam || {}).names && D.fam.names.length ? ' · ' + esc(o.w) : '') + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</div></div>' +
       '<div class="a num' + (o.t === 'i' ? ' i' : '') + '">' + (o.t === 'i' ? '+' : '−') + rub(o.a) + '</div></div>').join('') + '</div>';
 
     const G = D.goals || [];
@@ -386,6 +391,9 @@
     const le = document.getElementById('limedit'); if (le) le.onclick = () => limSheet('', '');
     const be = document.getElementById('budedit'); if (be) be.onclick = budSheet;
     const gr = document.getElementById('gear'); if (gr) gr.onclick = setSheet;
+    $app.querySelectorAll('#accadd').forEach(b => b.onclick = accAdd);
+    $app.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => accSheet(b.dataset.acc));
+    const xb = document.getElementById('xfer'); if (xb) xb.onclick = xferSheet;
     $app.querySelectorAll('[data-goal]').forEach(el => el.onclick = () => goalSheet(el.dataset.goal));
     const sb = document.getElementById('story'); if (sb) sb.onclick = () => story(S, y, m);
     const hb = document.getElementById('home'); if (hb) hb.onclick = () => { haptic(); try { tg.addToHomeScreen(); } catch (e) {} };
@@ -478,6 +486,96 @@
       const cb = sh.querySelector('#rcb'); if (cb) cb.onclick = () => save(0);
       const sv = sh.querySelector('#rsv'); if (sv) sv.onclick = () => { const v = parseFloat(Rr.v.replace(',', '.')); if (v > 0) save(v); };
     }, 280);
+  }
+
+  // ===== счета =====
+  function autoAcc(cur) { const L = (D && D.accs || []).filter(a => a.cur === cur); return L.length === 1 ? L[0].n : (L.filter(a => a.def)[0] || {}).n || ''; }
+  const ACOL = ['#E8735A', '#6FA8DC', '#6CC59A', '#E9C46A', '#B48EAD', '#5FB3B3', '#C98B6B'];
+  const money = (n, c) => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('ru-RU').replace(/,/g, ' ') + '\xa0' + (CSYM[c] || c);
+  function accCard() {
+    const A = D.accs || [];
+    if (!A.length) return '<div class="card home"><div class="ic">💳</div><div class="tx"><b>Счета и карты</b><span>Добавь карты и наличные — увидишь остаток на каждой. Траты будут списываться с нужного счёта.</span></div><button id="accadd">Добавить</button></div>';
+    const tot = A.reduce((t, a) => t + (a.base || 0), 0);
+    return '<div class="card"><h3>💳 Счета <button class="link" id="xfer">⇄ перевод</button></h3>' +
+      '<div class="sub" style="margin:-6px 0 6px">Итого ≈ <b class="num" style="color:var(--beige)">' + rub(tot) + '</b></div>' +
+      A.map((a, i) => '<div class="acc" data-acc="' + esc(a.n) + '"><div class="ai" style="background:' + ACOL[i % ACOL.length] + '">' + (a.cur === 'RUB' ? '₽' : CSYM[a.cur] || '💳') + '</div>' +
+        '<div class="mid"><div class="c">' + esc(a.n) + (a.def ? ' <small style="color:var(--gold)">★</small>' : '') + '</div><div class="m">' + (a.inc || a.exp ? '+' + money(a.inc, a.cur) + ' / −' + money(a.exp, a.cur) + ' за месяц' : 'без движений в этом месяце') + '</div></div>' +
+        '<div class="a num' + (a.bal < 0 ? ' neg' : '') + '">' + money(a.bal, a.cur) + '</div></div>').join('') +
+      '<button class="link" id="accadd" style="margin-top:10px">＋ Счёт</button></div>';
+  }
+  function accApi(p, ok) {
+    if (DEMO) { closeAny(); return toast('Демо: не сохраняется'); }
+    try { tg.MainButton.showProgress(); } catch (e) {}
+    api(p).then(j => { if (!j.ok) return toast(j.err === 'exists' ? 'Такой счёт уже есть' : j.err === 'full' ? 'Максимум 15 счетов' : j.err === 'rate' ? 'Нет курса для обмена — укажи сумму зачисления' : 'Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+      try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} closeAny(); toast(ok); render(j); }).catch(e => toast(netErr(e), true));
+  }
+  function accAdd() {
+    haptic();
+    const S = { n: '', cur: D.cur || 'RUB', bal: '' };
+    const save = () => { if (!S.n.trim()) return toast('Назови счёт', true); accApi({ api: 'acc', op: 'add', nm: S.n.trim(), cur: S.cur, bal: S.bal || '0' }, '✓ Счёт «' + S.n.trim() + '» добавлен'); };
+    const draw = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      const curs = [...new Set([D.cur || 'RUB', 'RUB', 'GEL', 'USD', 'EUR', 'KZT'].concat((D.rates || []).map(r => r.c)))];
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">💳 Новый счёт</div>' +
+        '<div class="lbl2">Название</div><input class="note" id="an" maxlength="30" placeholder="Например: Озон, Наличные, Карта лари" value="' + esc(S.n) + '" style="margin-top:0">' +
+        ((D.accFree || []).length ? '<div class="cats" style="margin-top:8px">' + D.accFree.map(n => '<button class="cat" data-af="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div><div class="hint" style="margin-top:4px">↑ уже есть траты с этим счётом в таблице</div>' : '') +
+        '<div class="lbl2">Валюта счёта</div><div class="cats">' + curs.map(c => '<button class="cat' + (S.cur === c ? ' on' : '') + '" data-ac="' + c + '">' + (CSYM[c] || '') + ' ' + c + '</button>').join('') + '</div>' +
+        '<div class="lbl2">Сколько сейчас на счёте</div><div class="amt"><input id="ab" inputmode="decimal" placeholder="0" value="' + esc(S.bal) + '"></div><div class="hint" style="text-align:center">' + (CSYM[S.cur] || S.cur) + ' — дальше остаток будет считаться сам</div>' +
+        (tg ? '' : '<button class="btn" id="asv" style="margin-top:14px">Добавить</button>');
+      sh.querySelector('#an').oninput = e => { S.n = e.target.value; };
+      sh.querySelector('#ab').oninput = e => { S.bal = e.target.value.replace(/[^\d.,-]/g, ''); e.target.value = S.bal; };
+      sh.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { S.cur = b.dataset.ac; haptic(); draw(); });
+      sh.querySelectorAll('[data-af]').forEach(b => b.onclick = () => { S.n = b.dataset.af; haptic(); draw(); });
+      const b = sh.querySelector('#asv'); if (b) b.onclick = save;
+    };
+    miniSheet('', save, 'Добавить счёт'); draw();
+  }
+  function accSheet(name) {
+    haptic();
+    const a = (D.accs || []).filter(x => x.n === name)[0]; if (!a) return;
+    const L = D.ops.filter(o => o.f === a.n).slice(-15).reverse();
+    const S = { n: a.n, bal: '' };
+    const save = () => { const p = { api: 'acc', op: 'edit', on: a.n }; if (S.n.trim() && S.n.trim() !== a.n) p.nm = S.n.trim(); if (S.bal !== '') p.bal = S.bal;
+      if (!p.nm && p.bal === undefined) return closeAny(); accApi(p, '✓ Сохранено'); };
+    const sh = miniSheet('', save, 'Сохранить');
+    sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">' + esc(a.n) + (a.def ? ' ★' : '') + '</div>' +
+      '<div class="big num" style="font-size:32px;margin:6px 0 2px' + (a.bal < 0 ? ';color:var(--red)' : '') + '">' + money(a.bal, a.cur) + '</div>' +
+      '<div class="sub">' + (a.cur !== D.cur ? '≈ ' + rub(a.base) + ' · ' : '') + 'за месяц +' + money(a.inc, a.cur) + ' / −' + money(a.exp, a.cur) + '</div>' +
+      '<div class="got" style="margin-top:10px;max-height:28vh;overflow:auto">' + (L.length ? L.map(o => '<div class="r"><div>' + esc(o.m || o.c) + '<small>' + esc(o.c) + ' · ' + +o.d.slice(8, 10) + ' ' + MSHORT[+o.d.slice(5, 7) - 1] + '</small></div><b class="num" style="color:' + ((o.t === 'i' || (o.t === 'x' && o.o > 0)) ? 'var(--green)' : 'var(--beige)') + '">' + ((o.t === 'i' || (o.t === 'x' && o.o > 0)) ? '+' : '−') + money(Math.abs(o.o), o.cu) + '</b></div>').join('') : '<p class="hint">Записей с этого счёта пока нет. Выбирай его в «＋» или пиши в чат «кофе 5 ' + esc(a.n.toLowerCase()) + '».</p>') + '</div>' +
+      '<div class="lbl2">Название</div><input class="note" id="en" maxlength="30" value="' + esc(S.n) + '" style="margin-top:0">' +
+      '<div class="lbl2">Остаток сейчас (если не сходится с банком)</div><input class="note" id="eb" inputmode="decimal" placeholder="' + String(a.bal).replace('.', ',') + '" style="margin-top:0">' +
+      '<div style="display:flex;gap:16px;margin-top:14px">' + (a.def ? '' : '<button class="link" id="edef">★ Основной для ' + (CSYM[a.cur] || a.cur) + '</button>') + '<button class="link" id="edel" style="color:var(--red)">Убрать счёт</button></div>' +
+      (tg ? '' : '<button class="btn" id="esv" style="margin-top:14px">Сохранить</button>');
+    sh.querySelector('#en').oninput = e => { S.n = e.target.value; };
+    sh.querySelector('#eb').oninput = e => { S.bal = e.target.value.replace(/[^\d.,-]/g, ''); e.target.value = S.bal; };
+    const df = sh.querySelector('#edef'); if (df) df.onclick = () => accApi({ api: 'acc', op: 'def', on: a.n }, '✓ «' + a.n + '» — основной для ' + (CSYM[a.cur] || a.cur));
+    sh.querySelector('#edel').onclick = () => { const go = () => accApi({ api: 'acc', op: 'del', on: a.n }, 'Счёт убран'); const q = 'Убрать счёт «' + a.n + '»? Записи останутся в таблице.';
+      if (tg && tg.showConfirm) tg.showConfirm(q, ok => ok && go()); else if (confirm(q)) go(); };
+    const b = sh.querySelector('#esv'); if (b) b.onclick = save;
+  }
+  function xferSheet() {
+    haptic();
+    const A = D.accs || []; if (A.length < 2) return toast('Нужно минимум 2 счёта', true);
+    const S = { fr: A[0].n, to: A[1].n, a: '', b: '' };
+    const acc = n => A.filter(x => x.n === n)[0];
+    const save = () => { if (!(+S.a.replace(',', '.') > 0)) return toast('Введи сумму', true); if (S.fr === S.to) return toast('Выбери разные счета', true);
+      accApi({ api: 'xfer', fr: S.fr, to: S.to, a: S.a, b: S.b }, '✓ Перевод ' + S.fr + ' → ' + S.to); };
+    const draw = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      const f = acc(S.fr), t = acc(S.to), diff = f.cur !== t.cur;
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">⇄ Перевод между счетами</div><div class="hint" style="margin-top:4px">Не попадёт в расходы и доходы — только поменяет остатки.</div>' +
+        '<div class="lbl2">Откуда</div><div class="cats">' + A.map(x => '<button class="cat' + (S.fr === x.n ? ' on' : '') + '" data-xf="' + esc(x.n) + '">' + esc(x.n) + ' · ' + money(x.bal, x.cur) + '</button>').join('') + '</div>' +
+        '<div class="lbl2">Куда</div><div class="cats">' + A.filter(x => x.n !== S.fr).map(x => '<button class="cat' + (S.to === x.n ? ' on' : '') + '" data-xt="' + esc(x.n) + '">' + esc(x.n) + '</button>').join('') + '</div>' +
+        '<div class="amt"><input id="xa" inputmode="decimal" placeholder="0" value="' + esc(S.a) + '"></div><div class="hint" style="text-align:center">' + (CSYM[f.cur] || f.cur) + ' списать с «' + esc(f.n) + '»</div>' +
+        (diff ? '<div class="lbl2">Сколько придёт на «' + esc(t.n) + '», ' + (CSYM[t.cur] || t.cur) + '</div><input class="note" id="xb" inputmode="decimal" placeholder="по курсу ЦБ" value="' + esc(S.b) + '" style="margin-top:0"><div class="hint">Пусто — посчитаю по курсу ЦБ. Укажи, если менял по курсу обменника.</div>' : '') +
+        (tg ? '' : '<button class="btn" id="xsv" style="margin-top:14px">Перевести</button>');
+      sh.querySelector('#xa').oninput = e => { S.a = e.target.value.replace(/[^\d.,]/g, ''); e.target.value = S.a; };
+      const xb = sh.querySelector('#xb'); if (xb) xb.oninput = e => { S.b = e.target.value.replace(/[^\d.,]/g, ''); e.target.value = S.b; };
+      sh.querySelectorAll('[data-xf]').forEach(b => b.onclick = () => { S.fr = b.dataset.xf; if (S.to === S.fr) S.to = A.filter(x => x.n !== S.fr)[0].n; S.b = ''; haptic(); draw(); });
+      sh.querySelectorAll('[data-xt]').forEach(b => b.onclick = () => { S.to = b.dataset.xt; S.b = ''; haptic(); draw(); });
+      const b = sh.querySelector('#xsv'); if (b) b.onclick = save;
+    };
+    miniSheet('', save, 'Перевести'); draw();
   }
 
   // ===== общий бюджет на месяц =====
@@ -602,6 +700,7 @@
   }
   function openSheet(pre) {
     F = Object.assign({ t: 'e', a: '', c: '', m: '', cur: (D && D.cur) || 'RUB', all: false }, pre || {});
+    if (F.acc === undefined) F.acc = autoAcc(F.cur);
     const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov'; ov.onclick = closeSheet;
     const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'sheet';
     document.body.appendChild(ov); document.body.appendChild(sh);
@@ -632,6 +731,7 @@
       (F.edit || F.t === 's' ? '' : '<div class="ways"><button id="wr">🧾 Чек, скрин, выписка</button><button id="wv">🎙 Голосом</button></div>') +
       '<div class="amt"><input id="amt" inputmode="decimal" placeholder="0" value="' + esc(F.a) + '" autocomplete="off"></div>' +
       '<div class="row" style="justify-content:center">' + curChips().map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
+      ((D.accs || []).length && !F.edit && F.t !== 's' ? '<div class="lbl2">Счёт</div><div class="cats">' + D.accs.map(a => '<button class="cat' + (F.acc === a.n ? ' on' : '') + '" data-acn="' + esc(a.n) + '">' + esc(a.n) + ' <small style="color:var(--muted)">' + (CSYM[a.cur] || a.cur) + '</small></button>').join('') + '</div>' : '') +
       '<div class="lbl2">Категория</div><div class="cats">' + shown.map(c => '<button class="cat' + (F.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') +
       (cats.length > 8 && !F.all ? '<button class="cat" data-all="1">Все ▾</button>' : '') +
       (F.edit || F.t === 's' ? '' : '<button class="cat' + (F.nc ? ' on' : '') + '" data-nc="1">＋ Своя категория</button>') + '</div>' +
@@ -644,7 +744,8 @@
     amt.oninput = () => { F.a = amt.value.replace(/[^\d.,]/g, ''); if (amt.value !== F.a) amt.value = F.a; syncMain(); };
     document.getElementById('note').oninput = e => { F.m = e.target.value; };
     sh.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { F.t = b.dataset.t; F.c = ''; F.all = false; haptic(); drawSheet(); syncMain(); });
-    sh.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { F.cur = b.dataset.cur; haptic(); drawSheet(); });
+    sh.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => { F.cur = b.dataset.cur; F.acc = autoAcc(F.cur); haptic(); drawSheet(); });
+    sh.querySelectorAll('[data-acn]').forEach(b => b.onclick = () => { F.acc = F.acc === b.dataset.acn ? '' : b.dataset.acn; const a = (D.accs || []).filter(x => x.n === F.acc)[0]; if (a) F.cur = a.cur; haptic(); drawSheet(); });
     sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { F.c = b.dataset.c; F.nc = false; haptic(); drawSheet(); syncMain(); });
     sh.querySelectorAll('[data-nc]').forEach(b => b.onclick = () => { F.nc = !F.nc; F.c = ''; haptic(); drawSheet(); syncMain(); const i = document.getElementById('ncin'); if (i) i.focus(); });
     const nci = document.getElementById('ncin'); if (nci) nci.oninput = () => { F.c = nci.value.replace(/\s+/g, ' ').replace(/^\s/, ''); syncMain(); };
@@ -656,7 +757,7 @@
     const f = F, k = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     if (DEMO) { toast('Демо: запись не сохраняется'); return closeSheet(); }
     try { tg.MainButton.showProgress(); } catch (e) {}
-    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, cat: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, cat: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '', fast: 1 })).then(j => {
+    (f.edit ? api({ api: 'edit', r: f.edit.r, d: f.edit.d, o: f.edit.o, a: f.a, cat: f.c, m: f.m, cur: f.cur }) : api({ api: 'add', a: f.a, cat: String(f.c).trim(), m: f.m, cur: f.cur, t: f.t, k: k, nc: f.nc ? 1 : '', acc: f.acc || '', fast: 1 })).then(j => {
       try { tg.MainButton.hideProgress(); } catch (e) {}
       if (!j.ok) {
         if (j.err === 'limit') { closeSheet(); return tg.showPopup({ title: 'Бесплатные записи закончились', message: 'Все записи сохранены. Чтобы вносить дальше — подписка, или забери таблицу себе.', buttons: [{ id: 'plan', type: 'default', text: 'Тарифы' }, { type: 'cancel' }] }, id => { if (id === 'plan') { tg.openTelegramLink('https://t.me/' + (D.bot || 'planostudio_bot') + '?start=plan'); tg.close(); } }); }
@@ -1103,6 +1204,8 @@
     return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
       cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
       fam: { names: ['Аня', 'Саша'], owner: true, free: 1, link: 'https://t.me/planostudio_bot?start=fam_1' },
+      accs: [{ n: '(ЛАРИ) Саша карта', cur: 'GEL', bal: 123, base: 4100, inc: 0, exp: 30, def: false }, { n: 'Озон', cur: 'RUB', bal: 20314, base: 20314, inc: 105000, exp: 41200, def: true }, { n: 'Наличные', cur: 'RUB', bal: 3500, base: 3500, inc: 0, exp: 1500, def: false }],
+      accFree: ['TBC Bank'],
       cur: 'RUB', sym: '₽', curs: ['RUB', 'GEL', 'USD', 'EUR', 'KZT', 'UAH', 'BYN', 'UZS', 'AMD', 'TRY', 'AED', 'THB', 'KGS', 'AZN', 'RSD'],
       rates: [{ c: 'USD', r: 90.12, m: false }, { c: 'GEL', r: 33.4, m: false }, { c: 'EUR', r: 98.5, m: true }],
       goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }, { n: 'Крупная покупка', target: 0, saved: 0, until: '', month: 0 }],
