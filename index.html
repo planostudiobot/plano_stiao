@@ -153,6 +153,8 @@
   .freq button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--card2); color: var(--muted); border-radius: 99px; padding: 7px 12px; font-weight: 700; font-size: 13px; }
   .freq button.on { background: rgba(216,185,138,.14); border-color: #4A3D27; color: var(--gold); }
   .chk .del[data-hed] { font-size: 20px; font-weight: 800; color: var(--muted); }
+  .gear { border: 1px solid var(--line); background: var(--card); border-radius: 14px; width: 44px; height: 44px; font-size: 20px; flex: 0 0 44px; align-self: flex-start; }
+  .cats .cat[disabled] { opacity: .45; }
   .ways { display: flex; gap: 8px; margin: 12px 0 4px; }
   .ways button { flex: 1; border: 1px solid #3A3226; background: rgba(216,185,138,.08); color: var(--gold); border-radius: 12px; padding: 10px 6px; font-weight: 750; font-size: 14px; }
   .got { margin: 4px 0 12px; } .got .r { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; } .got .r:first-child { border-top: 0; }
@@ -224,12 +226,16 @@
     'Фриланс и подработка':'💻','Кэшбэк и проценты':'💸','Возвраты':'↩️' };
   const haptic = () => { try { tg && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
-  const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ₽';
+  let SYM_B = '₽';   // символ основной валюты — приходит с данными (D.sym)
+  const rub = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ' + SYM_B;
   const short = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + 'м' : n >= 1e3 ? Math.round(n / 1e3) + 'к' : String(Math.round(n));
   const ym = d => d.slice(0, 7);
 
   let D = null, cur = null, chart = 'days', hl = null, homeSt = null, MONTHLIST = [], TAB = 'money', PL = null;
   const CUR = [['RUB', '₽'], ['USD', '$'], ['EUR', '€'], ['GEL', '₾'], ['KZT', '₸']];
+  // основная валюта — первой, затем валюты из курсов таблицы и популярные; максимум 5
+  function curChips() { const b = (D && D.cur) || 'RUB', L = [b].concat((D && D.rates || []).map(r => r.c), CUR.map(c => c[0]));
+    return [...new Set(L)].slice(0, 5).map(c => [c, CSYM[c] || c]); }
   const SYM = { RUB: '₽', USD: '$', EUR: '€', GEL: '₾', KZT: '₸', BYN: 'Br' };
   const api = (p) => {
     const ctl = window.AbortController ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 60000);
@@ -264,7 +270,7 @@
   }
 
   function render(j) {
-    D = j; tabbar();
+    D = j; if (j && j.sym) SYM_B = j.sym; tabbar();
     if (TAB === 'plan') return drawPlan();
     if (j.empty) {
       fail('✍️', 'Здесь появятся твои графики', 'Внеси первую трату кнопкой ＋ — или напиши её в чат: «кофе 350», голосом или фото чека.', 'Перейти в чат');
@@ -299,7 +305,7 @@
     const st = streak(), tdSum = D.ops.filter(o => o.d === today && o.t === 'e').reduce((t, o) => t + o.a, 0);
     let h = '<header><div><div class="brand">PLANO</div><div class="hi">' + (D.name ? 'Привет, ' + esc(D.name) + ' 👋' : 'Твои финансы') + '</div>' +
       '<div class="pills">' + (st > 0 ? '<span class="pill">🔥 ' + st + ' ' + pl(st, 'день', 'дня', 'дней') + ' подряд</span>' : '') +
-      '<span class="pill">Сегодня: ' + rub(tdSum) + '</span></div></div></header>';
+      '<span class="pill">Сегодня: ' + rub(tdSum) + '</span></div></div><button class="gear" id="gear" aria-label="Настройки">⚙️</button></header>';
     h += '<div class="months">' + months.map(mo => { const [yy, mm] = mo.split('-').map(Number);
       return '<button class="chip' + (mo === cur ? ' on' : '') + '" data-m="' + mo + '">' + MONTHS[mm - 1][0].toUpperCase() + MONTHS[mm - 1].slice(1) + (yy !== +today.slice(0, 4) ? ' ' + yy : '') + '</button>'; }).join('') + '</div>';
 
@@ -379,6 +385,7 @@
     $app.querySelectorAll('[data-lim]').forEach(el => el.onclick = () => limSheet(el.dataset.lim, el.dataset.v));
     const le = document.getElementById('limedit'); if (le) le.onclick = () => limSheet('', '');
     const be = document.getElementById('budedit'); if (be) be.onclick = budSheet;
+    const gr = document.getElementById('gear'); if (gr) gr.onclick = setSheet;
     $app.querySelectorAll('[data-goal]').forEach(el => el.onclick = () => goalSheet(el.dataset.goal));
     const sb = document.getElementById('story'); if (sb) sb.onclick = () => story(S, y, m);
     const hb = document.getElementById('home'); if (hb) hb.onclick = () => { haptic(); try { tg.addToHomeScreen(); } catch (e) {} };
@@ -418,6 +425,61 @@
     return h + '</div>';
   }
 
+  // ===== настройки: основная валюта и курсы =====
+  const CNAME = { RUB: 'Рубль', GEL: 'Лари', USD: 'Доллар', EUR: 'Евро', KZT: 'Тенге', UAH: 'Гривна', BYN: 'Бел. рубль', UZS: 'Сум', AMD: 'Драм', TRY: 'Лира', AED: 'Дирхам', THB: 'Бат', KGS: 'Сом', AZN: 'Манат', RSD: 'Динар' };
+  const CSYM = { RUB: '₽', USD: '$', EUR: '€', GEL: '₾', KZT: '₸', UAH: '₴', BYN: 'Br', UZS: 'сум', AMD: '֏', TRY: '₺', AED: 'AED', THB: '฿', KGS: 'сом', AZN: '₼', RSD: 'дин' };
+  function setSheet() {
+    haptic();
+    const fam = D.fam && D.fam.names && D.fam.names.length && !D.fam.owner;
+    const draw = () => {
+      const sh = document.getElementById('sheet2'); if (!sh) return;
+      const R = D.rates || [];
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">⚙️ Настройки</div>' +
+        '<div class="lbl2">Основная валюта</div><div class="hint" style="margin:-4px 0 10px">В ней дашборд, бюджет и отчёты. Сумма без валюты («кофе 10») — тоже в ней.</div>' +
+        (fam ? '<p class="hint">Валюту семейного бюджета меняет владелец.</p>' : '') +
+        '<div class="cats">' + (D.curs || ['RUB', 'GEL', 'USD', 'EUR', 'KZT']).map(c => '<button class="cat' + (c === D.cur ? ' on' : '') + '"' + (fam ? ' disabled' : '') + ' data-base="' + c + '">' + (CSYM[c] || '') + ' ' + (CNAME[c] || c) + '</button>').join('') + '</div>' +
+        '<div class="lbl2" style="margin-top:18px">Курсы для других валют</div><div class="hint" style="margin:-4px 0 6px">Траты пересчитываются по курсу ЦБ на дату траты — и курс фиксируется. Нажми, чтобы задать свой (например, курс обменника).</div>' +
+        (R.length ? R.map(x => '<div class="cmp" data-rate="' + x.c + '"><span>1 ' + x.c + ' = ' + String(x.r).replace('.', ',') + ' ' + SYM_B + '</span><b style="color:' + (x.m ? 'var(--gold)' : 'var(--muted)') + ';font-weight:700;font-size:13px">' + (x.m ? '✋ свой курс' : 'ЦБ') + '</b></div>').join('')
+          : '<p class="hint">Пока только ' + (CNAME[D.cur] || D.cur).toLowerCase() + '. Другая валюта появится, когда внесёшь трату в ней («кофе 3$»).</p>') +
+        '<div class="addrow"><input id="fxc" placeholder="Код: USD, EUR…" maxlength="3" style="text-transform:uppercase"><button id="fxadd">＋</button></div>';
+      sh.querySelectorAll('[data-base]').forEach(b => b.onclick = () => { if (fam || b.dataset.base === D.cur) return; baseAsk(b.dataset.base); });
+      sh.querySelectorAll('[data-rate]').forEach(b => b.onclick = () => rateSheet(b.dataset.rate));
+      sh.querySelector('#fxadd').onclick = () => { const c = sh.querySelector('#fxc').value.trim().toUpperCase(); if (/^[A-Z]{3}$/.test(c) && c !== D.cur) rateSheet(c); };
+    };
+    miniSheet(''); draw();
+  }
+  function baseAsk(c) {
+    const go = () => {
+      if (DEMO) { D.cur = c; SYM_B = CSYM[c] || c; closeAny(); return render(D); }
+      closeAny(); toast('Пересчитываю в ' + (CNAME[c] || c).toLowerCase() + '…');
+      api({ api: 'base', v: c }).then(j => { if (!j.ok) return toast(j.err === 'rate' ? 'Не получилось взять курс — попробуй позже' : 'Не получилось' + (j.msg ? ': ' + j.msg : ''), true);
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} toast('✓ Основная валюта: ' + (CNAME[c] || c)); render(j); }).catch(e => toast(netErr(e), true));
+    };
+    const q = 'Сделать основной валютой ' + (CNAME[c] || c).toLowerCase() + '? Все записи, лимиты, цели и бюджет пересчитаю по курсу ЦБ на сегодня. Траты в ' + c + ' останутся как есть.';
+    if (tg && tg.showConfirm) tg.showConfirm(q, ok => ok && go()); else if (confirm(q)) go();
+  }
+  function rateSheet(c) {
+    const x = (D.rates || []).filter(r => r.c === c)[0] || { c: c, r: '', m: false };
+    const Rr = { v: x.m ? String(x.r) : '' };
+    const save = v => {
+      if (DEMO) { closeAny(); return toast('Демо'); }
+      try { tg.MainButton.showProgress(); } catch (e) {}
+      api({ api: 'fx', cur: c, v: String(v) }).then(j => { if (!j.ok) return toast(j.err === 'full' ? 'Максимум 5 других валют' : 'Не получилось', true);
+        closeAny(); toast(+v ? '✓ 1 ' + c + ' = ' + v + ' ' + SYM_B : '✓ Курс ЦБ для ' + c); render(j); }).catch(e => toast(netErr(e), true));
+    };
+    closeAny();
+    setTimeout(() => {
+      const sh = miniSheet('', () => { const v = parseFloat(Rr.v.replace(',', '.')); if (!(v > 0)) return toast('Введи курс', true); save(v); }, 'Сохранить курс');
+      sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">Свой курс ' + c + '</div>' +
+        '<div class="hint" style="margin-top:4px">Сколько ' + SYM_B + ' за 1 ' + c + '? Новые траты в ' + c + ' пойдут по этому курсу. Старые не меняются.' + (x.r && !x.m ? ' Сейчас по ЦБ: ' + String(x.r).replace('.', ',') + '.' : '') + '</div>' +
+        '<div class="amt"><input id="rv" inputmode="decimal" placeholder="' + (x.r || '0') + '" value="' + esc(Rr.v) + '"></div>' +
+        (x.m ? '<button class="link" id="rcb">↩️ Вернуть курс ЦБ</button>' : '') + (tg ? '' : '<button class="btn" id="rsv" style="margin-top:14px">Сохранить</button>');
+      sh.querySelector('#rv').oninput = e => { Rr.v = e.target.value.replace(/[^\d.,]/g, ''); e.target.value = Rr.v; };
+      const cb = sh.querySelector('#rcb'); if (cb) cb.onclick = () => save(0);
+      const sv = sh.querySelector('#rsv'); if (sv) sv.onclick = () => { const v = parseFloat(Rr.v.replace(',', '.')); if (v > 0) save(v); };
+    }, 280);
+  }
+
   // ===== общий бюджет на месяц =====
   function budSheet() {
     haptic();
@@ -437,7 +499,7 @@
     const drawB = () => {
       const sh = document.getElementById('sheet2'); if (!sh) return;
       sh.innerHTML = '<div class="grab"></div><div style="font-size:18px;font-weight:750">💰 Бюджет на месяц</div><div class="hint" style="margin-top:4px">Сколько готов потратить за месяц всего — без разбивки по категориям.</div>' +
-        '<div class="amt"><input id="bv" inputmode="numeric" placeholder="0" value="' + esc(B.v) + '"></div><div class="hint" style="text-align:center">₽ в месяц</div>' +
+        '<div class="amt"><input id="bv" inputmode="numeric" placeholder="0" value="' + esc(B.v) + '"></div><div class="hint" style="text-align:center">' + SYM_B + ' в месяц</div>' +
         (sug.length ? '<div class="cats" style="justify-content:center;margin-top:10px">' + sug.map(v => '<button class="cat" data-sv="' + v + '">' + rub(v) + (v === lsum ? ' · по лимитам' : v === Math.round(avg / 1000) * 1000 ? ' · как обычно' : ' · −10%') + '</button>').join('') + '</div>' : '') +
         (D.mbud ? '<button class="link" id="brm" style="color:var(--red);margin-top:14px">Убрать бюджет</button>' : '') +
         (tg ? '' : '<button class="btn" id="bsv" style="margin-top:14px">Сохранить</button>');
@@ -539,7 +601,7 @@
     return list.slice().sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0));
   }
   function openSheet(pre) {
-    F = Object.assign({ t: 'e', a: '', c: '', m: '', cur: 'RUB', all: false }, pre || {});
+    F = Object.assign({ t: 'e', a: '', c: '', m: '', cur: (D && D.cur) || 'RUB', all: false }, pre || {});
     const ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'ov'; ov.onclick = closeSheet;
     const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'sheet';
     document.body.appendChild(ov); document.body.appendChild(sh);
@@ -569,7 +631,7 @@
         (D.cats && D.cats.s && D.cats.s.length ? '<button class="i' + (F.t === 's' ? ' on' : '') + '" data-t="s">Копилка</button>' : '') + '</div>') +
       (F.edit || F.t === 's' ? '' : '<div class="ways"><button id="wr">🧾 Чек, скрин, выписка</button><button id="wv">🎙 Голосом</button></div>') +
       '<div class="amt"><input id="amt" inputmode="decimal" placeholder="0" value="' + esc(F.a) + '" autocomplete="off"></div>' +
-      '<div class="row" style="justify-content:center">' + CUR.map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
+      '<div class="row" style="justify-content:center">' + curChips().map(c => '<button class="cc' + (F.cur === c[0] ? ' on' : '') + '" data-cur="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
       '<div class="lbl2">Категория</div><div class="cats">' + shown.map(c => '<button class="cat' + (F.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') +
       (cats.length > 8 && !F.all ? '<button class="cat" data-all="1">Все ▾</button>' : '') +
       (F.edit || F.t === 's' ? '' : '<button class="cat' + (F.nc ? ' on' : '') + '" data-nc="1">＋ Своя категория</button>') + '</div>' +
@@ -670,7 +732,7 @@
       sh.innerHTML = '<div class="grab"></div><div class="lbl2" style="margin-top:0">Лимит на месяц</div>' +
         (cat ? '<div style="font-size:18px;font-weight:750">' + (ICON[L.c] || '•') + ' ' + esc(L.c) + '</div>' :
           '<div class="cats">' + freq('e').map(c => '<button class="cat' + (L.c === c ? ' on' : '') + '" data-c="' + esc(c) + '">' + (ICON[c] || (/^\p{Extended_Pictographic}/u.test(c) ? '' : '•')) + ' ' + esc(c) + '</button>').join('') + '</div>') +
-        '<div class="amt"><input id="limv" inputmode="numeric" placeholder="0" value="' + esc(L.v) + '"></div><div class="hint" style="text-align:center">₽ в месяц' + (cat ? ' · 0 — убрать лимит' : '') + '</div>' +
+        '<div class="amt"><input id="limv" inputmode="numeric" placeholder="0" value="' + esc(L.v) + '"></div><div class="hint" style="text-align:center">' + SYM_B + ' в месяц' + (cat ? ' · 0 — убрать лимит' : '') + '</div>' +
         (tg ? '' : '<button class="btn" id="lsv" style="margin-top:14px">Сохранить</button>');
       sh.querySelector('#limv').oninput = e => { L.v = e.target.value.replace(/\D/g, ''); e.target.value = L.v; };
       sh.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { L.c = b.dataset.c; haptic(); drawL(); });
@@ -708,9 +770,9 @@
         '<div class="hint" style="margin-bottom:10px">Накоплено ' + rub(g.saved) + (g.target ? ' из ' + rub(g.target) + ' · ' + pc + '%' : '') + (g.until ? ' · до ' + esc(g.until) : '') + '</div>' +
         '<div class="seg"><button class="i' + (Gs.mode === 'add' ? ' on' : '') + '" data-gm="add">＋ Пополнить</button><button class="' + (Gs.mode === 'set' ? 'on' : '') + '" data-gm="set">✏️ Настроить</button></div>' +
         (Gs.mode === 'add'
-          ? '<div class="amt"><input id="gv" inputmode="numeric" placeholder="0" value="' + esc(Gs.v) + '"></div><div class="hint" style="text-align:center">Сколько кладёшь сейчас, ₽</div>'
+          ? '<div class="amt"><input id="gv" inputmode="numeric" placeholder="0" value="' + esc(Gs.v) + '"></div><div class="hint" style="text-align:center">Сколько кладёшь сейчас, ' + SYM_B + '</div>'
           : '<div class="lbl2">Название</div><input class="note" id="gn" maxlength="40" value="' + esc(Gs.nn) + '" style="margin-top:0">' +
-            '<div class="lbl2">Нужно собрать, ₽</div><input class="note" id="gt" inputmode="numeric" placeholder="сумма цели" value="' + esc(Gs.tg) + '" style="margin-top:0">' +
+            '<div class="lbl2">Нужно собрать, ' + SYM_B + '</div><input class="note" id="gt" inputmode="numeric" placeholder="сумма цели" value="' + esc(Gs.tg) + '" style="margin-top:0">' +
             (SG.list.length ? '<div class="cats" style="margin-top:8px">' + SG.list.map(x => '<button class="cat' + (Gs.tg == x.v ? ' on' : '') + '" data-tg="' + x.v + '">' + rub(x.v) + ' · ' + x.t + '</button>').join('') + '</div>' : '') +
             '<div class="lbl2">К какой дате</div><input class="note" id="gd" type="date" value="' + esc(Gs.dt) + '" style="margin-top:0;color-scheme:dark">' +
             '<button class="link" id="grm" style="color:var(--red);margin-top:14px">🗑 Убрать цель</button>') +
@@ -1041,6 +1103,8 @@
     return { ok: true, name: 'Аня', price: 690, owned: false, bot: 'planostudio_bot', ops: ops, today: t.toISOString().slice(0, 10),
       cats: { s: ['Подушка безопасности', 'Отпуск'], e: ['Продукты', 'Кафе и рестораны', 'Доставка еды', 'Такси', 'Транспорт', 'Красота и уход', 'Одежда и обувь', 'Дом и быт', 'Развлечения', 'Здоровье и аптека', 'Подписки', 'Аренда и ипотека', 'Прочие расходы'], i: ['Зарплата', 'Фриланс и подработка', 'Прочие доходы'] },
       fam: { names: ['Аня', 'Саша'], owner: true, free: 1, link: 'https://t.me/planostudio_bot?start=fam_1' },
+      cur: 'RUB', sym: '₽', curs: ['RUB', 'GEL', 'USD', 'EUR', 'KZT', 'UAH', 'BYN', 'UZS', 'AMD', 'TRY', 'AED', 'THB', 'KGS', 'AZN', 'RSD'],
+      rates: [{ c: 'USD', r: 90.12, m: false }, { c: 'GEL', r: 33.4, m: false }, { c: 'EUR', r: 98.5, m: true }],
       goals: [{ n: 'Подушка безопасности', target: 300000, saved: 120000, until: '30.06.2027', untilIso: '2027-06-30', month: 25700 }, { n: 'Отпуск', target: 150000, saved: 72000, until: '01.07.2027', month: 11143 }, { n: 'Крупная покупка', target: 0, saved: 0, until: '', month: 0 }],
       plan: { 'Продукты': 22000, 'Кафе и рестораны': 8000, 'Такси': 5000, 'Доставка еды': 6000, 'Развлечения': 5000, 'Аренда и ипотека': 45000 } };
   }
